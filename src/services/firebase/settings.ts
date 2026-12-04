@@ -78,7 +78,7 @@ export async function updateGlobalSettings(
   try {
     const previous = await getGlobalSettings();
     const nextPayload = {
-      defaultQuotaPriceUsd: Math.max(1, Number(input.defaultQuotaPriceUsd) || 200),
+      defaultQuotaPriceUsd: Math.max(1, Math.round(Number(input.defaultQuotaPriceUsd) || 200)),
       usdToPyg: Math.max(1, Number(input.usdToPyg) || 7800),
       usdToBrl: Math.max(0.1, Number(input.usdToBrl) || 5.85),
       reservationHours: Math.max(1, Math.min(720, Math.round(Number(input.reservationHours) || 48))),

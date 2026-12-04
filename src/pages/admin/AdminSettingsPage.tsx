@@ -175,8 +175,11 @@ export function AdminSettingsPage() {
             <input
               type="number"
               min={1}
+              step={1}
               value={defaultQuotaPriceUsd}
-              onChange={(e) => setDefaultQuotaPriceUsd(Number(e.target.value) || 200)}
+              onChange={(e) =>
+                setDefaultQuotaPriceUsd(Math.max(1, Math.round(Number(e.target.value) || 200)))
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
             />
           </div>

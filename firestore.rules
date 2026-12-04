@@ -1497,7 +1497,7 @@ service cloud.firestore {
           || incoming().lastPaymentSource == null
           || incoming().lastPaymentSource in ['parte_empresa_ciclo', 'caixa_empresa']
         );
-      allow delete: if isValidId(creditId) && isAdmin();
+      allow delete: if false;
     }
   }
 }

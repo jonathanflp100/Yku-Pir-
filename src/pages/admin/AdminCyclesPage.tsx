@@ -171,7 +171,7 @@ export function AdminCyclesPage() {
     setDescription(c.description);
     setStartDate(c.startDate);
     setEndDate(c.endDate);
-    setQuotaPriceUsd(c.quotaPriceUsd);
+    setQuotaPriceUsd(Math.max(1, Math.round(Number(c.quotaPriceUsd) || 200)));
     setModel(c.model);
     setCompanySharePct(Math.round(c.companyShare * 100));
     setStructureFeeUsdPerKg(c.structureFeeUsdPerKg || 0);
@@ -296,7 +296,7 @@ export function AdminCyclesPage() {
           description,
           startDate,
           endDate,
-          quotaPriceUsd,
+          quotaPriceUsd: Math.max(1, Math.round(Number(quotaPriceUsd) || 200)),
           model,
           companyShare: companySharePct / 100,
           structureFeeUsdPerKg: model === 'lote' ? structureFeeUsdPerKg : 0,
@@ -604,10 +604,16 @@ export function AdminCyclesPage() {
                     <input
                       type="number"
                       min={1}
+                      step={1}
                       value={quotaPriceUsd}
-                      onChange={(e) => setQuotaPriceUsd(Math.max(1, Number(e.target.value) || 200))}
+                      onChange={(e) =>
+                        setQuotaPriceUsd(Math.max(1, Math.round(Number(e.target.value) || 200)))
+                      }
                       className="w-full px-4 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
                     />
+                    <span className="block text-[11px] text-[#08324A]/60">
+                      Número inteiro em US$ (ex.: 200), sem centavos
+                    </span>
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-medium text-[#08324A]">

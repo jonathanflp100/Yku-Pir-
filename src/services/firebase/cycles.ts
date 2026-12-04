@@ -131,7 +131,7 @@ export async function saveCycleWithTanks(
       description: input.description.trim().slice(0, 3000),
       startDate: input.startDate.trim().slice(0, 20),
       endDate: input.endDate.trim().slice(0, 20),
-      quotaPriceUsd: Math.max(1, Number(input.quotaPriceUsd) || 200),
+      quotaPriceUsd: Math.max(1, Math.round(Number(input.quotaPriceUsd) || 200)),
       model: input.model,
       companyShare: Math.min(1, Math.max(0, Number(input.companyShare) || 0)),
       structureFeeUsdPerKg:
