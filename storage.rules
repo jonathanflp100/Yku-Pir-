@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return firestore.get(/databases/ai-studio-c31b5a2a-ae61-4b68-bca1-14778d440031/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && firestore.exists(/databases/ai-studio-c31b5a2a-ae61-4b68-bca1-14778d440031/documents/users/$(request.auth.uid))
+        && (!('active' in userDoc()) || userDoc().active == true);
+    }
+
+    function isAdmin() {
+      return isActiveUser() && userDoc().role == 'admin';
+    }
+
+    function isAdminOrOperator() {
+      return isActiveUser() && userDoc().role in ['admin', 'operador'];
+    }
+
+    function isCycleParticipant(cycleId) {
+      return isActiveUser()
+        && firestore.exists(/databases/ai-studio-c31b5a2a-ae61-4b68-bca1-14778d440031/documents/cycles/$(cycleId))
+        && request.auth.uid in firestore.get(/databases/ai-studio-c31b5a2a-ae61-4b68-bca1-14778d440031/documents/cycles/$(cycleId)).data.participantIds;
+    }
+
+    // Avatars: owner write, signed-in read
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Tank cover photos: public read, admin write
+    match /tanks/{tankId}/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Quota reservation proofs: owner and admin only
+    match /proofs/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Expense receipts, sale invoices, payout proofs: readable only by admin and cycle participants
+    match /receipts/{cycleId}/{fileName} {
+      allow read: if isAdmin() || isCycleParticipant(cycleId);
+      allow write: if isAdmin() && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    match /invoices/{cycleId}/{fileName} {
+      allow read: if isAdmin() || isCycleParticipant(cycleId);
+      allow write: if isAdmin() && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    match /payoutProofs/{cycleId}/{fileName} {
+      allow read: if isAdmin() || isCycleParticipant(cycleId);
+      allow write: if isAdmin() && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Biometrics and tank posts media: readable by admin/operator and cycle participants
+    match /production/{cycleId}/{tankId}/{fileName} {
+      allow read: if isAdminOrOperator() || isCycleParticipant(cycleId);
+      allow write: if isAdminOrOperator() && request.resource.size < 30 * 1024 * 1024;
+    }
+
+    // CRM contact attachments: strictly admin-only
+    match /crm/{contactId}/{fileName} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Phase 5: Company ledger & internal unit receipts (strictly admin-only)
+    match /companyLedger/{fileName} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Phase 5: Operator pending expense receipts (operator/admin only)
+    match /operatorReceipts/{userId}/{fileName} {
+      allow read: if isAdmin() || (isAdminOrOperator() && request.auth.uid == userId);
+      allow write: if isAdminOrOperator() && request.auth.uid == userId
+        && request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Phase 5: Farm visit photos (admin/operator upload, signed-in/admin/operator read)
+    match /visits/{visitId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrOperator() && request.resource.size < 20 * 1024 * 1024;
+    }
+
+    // Phase 5: Public site showcase & public updates media
+    match /showcase/{folder}/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.size < 20 * 1024 * 1024;
+    }
+  }
+}

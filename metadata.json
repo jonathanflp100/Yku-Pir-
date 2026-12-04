@@ -1,0 +1,6 @@
+{
+  "name": "Ykuá Pirá",
+  "description": "Plataforma de participação por cotas em tanques de peixes da Fazenda Ykuá Pirá (Nexora Acuicultura, Paraguai). Do nascente ao seu prato — com transparência.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

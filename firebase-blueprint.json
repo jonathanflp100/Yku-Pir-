@@ -1,0 +1,946 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Cadastro e perfil de participante, operador ou administrador da Ykuá Pirá.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "documentType": { "type": "string", "enum": ["CI", "CPF", "PASSPORT"] },
+        "documentNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "payoutDetails": { "type": "string", "minLength": 4, "maxLength": 400 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "role": { "type": "string", "enum": ["investor", "admin", "operador"] },
+        "status": { "type": "string", "enum": ["em_analise", "aprovado", "recusado"] },
+        "active": { "type": "boolean" },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "preferredLang": { "type": "string", "enum": ["pt", "es"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "email", "fullName", "documentType", "documentNumber",
+        "country", "city", "whatsapp", "payoutDetails", "role", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Mensagem de contato enviada pelo site público.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "language": { "type": "string", "enum": ["pt", "es"] },
+        "status": { "type": "string", "enum": ["novo", "contatado"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "whatsapp", "email", "message", "status", "createdAt"]
+    },
+    "VisitRequest": {
+      "title": "VisitRequest",
+      "description": "Solicitação de agendamento de visita à fazenda.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "preferredDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "peopleCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "language": { "type": "string", "enum": ["pt", "es"] },
+        "status": { "type": "string", "enum": ["pendente", "confirmada", "cancelada"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "whatsapp", "preferredDate", "peopleCount", "status", "createdAt"]
+    },
+    "PublicStats": {
+      "title": "PublicStats",
+      "description": "Estatísticas públicas exibidas na página inicial.",
+      "type": "object",
+      "properties": {
+        "hectares": { "type": "number" },
+        "activeTanks": { "type": "number" },
+        "kgProduced": { "type": "number" },
+        "visitsCompleted": { "type": "number" },
+        "concludedCycles": { "type": "number" },
+        "hiddenMetrics": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hectares", "activeTanks", "kgProduced", "visitsCompleted"]
+    },
+    "GlobalSettings": {
+      "title": "GlobalSettings",
+      "description": "Configurações globais de cotas, câmbio, prazo de reserva e instruções bancárias.",
+      "type": "object",
+      "properties": {
+        "defaultQuotaPriceUsd": { "type": "number" },
+        "usdToPyg": { "type": "number" },
+        "usdToBrl": { "type": "number" },
+        "ratesUpdatedAt": { "type": "string", "format": "date-time" },
+        "reservationHours": { "type": "number" },
+        "defaultCompanyShare": { "type": "number" },
+        "bankInstructions": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "defaultQuotaPriceUsd", "usdToPyg", "usdToBrl", "reservationHours",
+        "defaultCompanyShare", "bankInstructions", "whatsapp"
+      ]
+    },
+    "Tank": {
+      "title": "Tank",
+      "description": "Tanque físico de piscicultura da fazenda.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "species": { "type": "string", "enum": ["tilapia", "pacu", "carpa", "camarao", "policultivo"] },
+        "coverUrl": { "type": "string", "maxLength": 1500 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "shape": { "type": "string", "enum": ["circular", "retangular"] },
+        "diameterM": { "type": "number" },
+        "lengthM": { "type": "number" },
+        "widthM": { "type": "number" },
+        "areaM2": { "type": "number" },
+        "equipment": { "type": "array" },
+        "status": { "type": "string", "enum": ["ativo", "preparacao", "manutencao", "inativo"] },
+        "unitId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["piscicultura", "granja", "engorda_curta", "outro"] },
+        "visibility": { "type": "string", "enum": ["publica", "interna"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "species", "coverUrl", "description", "shape", "areaM2",
+        "equipment", "status", "unit", "visibility", "createdAt"
+      ]
+    },
+    "Cycle": {
+      "title": "Cycle",
+      "description": "Ciclo produtivo com orçamento, cenários, termo, regra de rateio e fechamento.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "startDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "endDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "quotaPriceUsd": { "type": "number" },
+        "model": { "type": "string", "enum": ["lote", "projeto"] },
+        "companyShare": { "type": "number" },
+        "structureFeeUsdPerKg": { "type": "number" },
+        "budgetUsd": { "type": "number" },
+        "budgetItems": { "type": "array" },
+        "fundAllocation": { "type": "array" },
+        "scenarios": { "type": "object" },
+        "maxQuotasPerInvestor": { "type": "number" },
+        "status": { "type": "string", "enum": ["rascunho", "captando", "andamento", "despesca", "fechamento", "pago"] },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "termsText": { "type": "string", "minLength": 10, "maxLength": 15000 },
+        "capOverBudgetJustification": { "type": "string", "maxLength": 1500 },
+        "allocationRule": { "type": "string", "enum": ["por_cotas", "por_area", "manual"] },
+        "manualAllocation": { "type": "object" },
+        "closing": { "type": "object" },
+        "participantIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "description", "startDate", "endDate", "quotaPriceUsd", "model",
+        "companyShare", "structureFeeUsdPerKg", "budgetUsd", "budgetItems",
+        "fundAllocation", "scenarios", "maxQuotasPerInvestor", "status", "termsText", "createdAt"
+      ]
+    },
+    "CycleTankAllocation": {
+      "title": "CycleTankAllocation",
+      "description": "Alocação de tanque dentro de um ciclo com limite de cotas e produção esperada.",
+      "type": "object",
+      "properties": {
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quotaLimit": { "type": "number" },
+        "quotasSold": { "type": "number" },
+        "quotasReserved": { "type": "number" },
+        "expectedKg": { "type": "number" }
+      },
+      "required": ["tankId", "quotaLimit", "quotasSold", "quotasReserved", "expectedKg"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Reserva temporária de cotas aguardando pagamento e confirmação.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quotas": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["aguardando_pagamento", "comprovante_enviado", "confirmada", "recusada", "expirada"]
+        },
+        "proofUrl": { "type": "string", "maxLength": 2000 },
+        "proofFileName": { "type": "string", "maxLength": 255 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "confirmedAt": { "type": "string", "format": "date-time" },
+        "rejectReason": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["userId", "cycleId", "tankId", "quotas", "amountUsd", "status", "expiresAt", "createdAt"]
+    },
+    "Holding": {
+      "title": "Holding",
+      "description": "Cotas confirmadas de um investidor em um ciclo e tanque.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quotas": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "reservationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "closed": { "type": "boolean" },
+        "receivedUsd": { "type": "number" },
+        "returnPct": { "type": "number" },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cycleId", "tankId", "quotas", "amountUsd", "reservationId", "createdAt"]
+    },
+    "TermAcceptance": {
+      "title": "TermAcceptance",
+      "description": "Aceite do Termo de Participação e Riscos por investidor e ciclo.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "acceptedAt": { "type": "string", "format": "date-time" },
+        "termsVersion": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "required": ["userId", "cycleId", "acceptedAt", "termsVersion"]
+    },
+    "ExpenseCategory": {
+      "title": "ExpenseCategory",
+      "description": "Categorias de gastos operacionais e investimentos em equipamentos.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "isInvestment": { "type": "boolean" },
+        "usefulLifeCycles": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["name", "isInvestment", "usefulLifeCycles", "active"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Lançamento financeiro de gasto direto por tanque ou geral do ciclo.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "PYG"] },
+        "amountUsd": { "type": "number" },
+        "rateUsed": { "type": "number" },
+        "receiptUrl": { "type": "string", "maxLength": 2000 },
+        "receiptFileName": { "type": "string", "maxLength": 255 },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date", "cycleId", "tankId", "categoryId", "description", "amount",
+        "currency", "amountUsd", "rateUsed", "participantIds", "createdBy", "createdAt"
+      ]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Registro de venda de peixes de um tanque/ciclo.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "product": { "type": "string", "enum": ["peixe"] },
+        "kg": { "type": "number" },
+        "pricePerKg": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "PYG"] },
+        "totalUsd": { "type": "number" },
+        "rateUsed": { "type": "number" },
+        "invoiceUrl": { "type": "string", "maxLength": 2000 },
+        "invoiceFileName": { "type": "string", "maxLength": 255 },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date", "cycleId", "tankId", "buyerName", "product", "kg",
+        "pricePerKg", "currency", "totalUsd", "rateUsed", "participantIds", "createdBy", "createdAt"
+      ]
+    },
+    "Biometric": {
+      "title": "Biometric",
+      "description": "Registro de biometria, alimentação e mortalidade de um tanque.",
+      "type": "object",
+      "properties": {
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "avgWeightG": { "type": "number" },
+        "estimatedCount": { "type": "number" },
+        "feedKg": { "type": "number" },
+        "mortalityPct": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "photos": { "type": "array" },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cycleId", "tankId", "date", "avgWeightG", "estimatedCount",
+        "feedKg", "mortalityPct", "photos", "participantIds", "createdBy", "createdAt"
+      ]
+    },
+    "TankPost": {
+      "title": "TankPost",
+      "description": "Atualizações operacionais com fotos e vídeos para cotistas do tanque.",
+      "type": "object",
+      "properties": {
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "text": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "media": { "type": "array" },
+        "type": { "type": "string", "enum": ["povoamento", "biometria", "despesca", "aviso"] },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cycleId", "tankId", "date", "title", "text",
+        "media", "type", "participantIds", "createdBy", "createdAt"
+      ]
+    },
+    "Payout": {
+      "title": "Payout",
+      "description": "Lote de distribuição parcial ou final de um ciclo/tanque aos cotistas.",
+      "type": "object",
+      "properties": {
+        "cycleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tankId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["parcial", "final"] },
+        "totalUsd": { "type": "number" },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["rascunho", "pago"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cycleId", "tankId", "type", "totalUsd", "date",
+        "status", "participantIds", "createdBy", "createdAt"
+      ]
+    },
+    "PayoutItem": {
+      "title": "PayoutItem",
+      "description": "Rateio individual de um pagamento ao investidor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quotas": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "capitalUsd": { "type": "number" },
+        "profitUsd": { "type": "number" },
+        "portion": { "type": "string", "enum": ["capital", "lucro"] },
+        "status": { "type": "string", "enum": ["pendente", "pago"] },
+        "proofUrl": { "type": "string", "maxLength": 2000 },
+        "proofFileName": { "type": "string", "maxLength": 255 },
+        "paidAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quotas", "amountUsd", "capitalUsd", "profitUsd", "portion", "status"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Notificações in-app para o investidor.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["reserva_confirmada", "novo_post", "nova_biometria", "pagamento_realizado", "ciclo_fechado", "comunicado"]
+        },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "link": { "type": "string", "maxLength": 300 },
+        "cycleId": { "type": "string", "maxLength": 128 },
+        "tankId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "body", "read", "createdAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Contato do CRM (lead, investidor, comprador, fornecedor ou parceiro).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "types": { "type": "array", "items": { "type": "string" } },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 254 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 100 },
+        "document": { "type": "string", "maxLength": 40 },
+        "company": { "type": "string", "maxLength": 140 },
+        "buyerKind": { "type": "string" },
+        "supplierKind": { "type": "string" },
+        "source": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": ["string", "null"] },
+        "leadId": { "type": ["string", "null"] },
+        "visitId": { "type": ["string", "null"] },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "attachments": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastInteractionAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["name", "types", "source", "tags", "ownerId", "createdAt"]
+    },
+    "Interaction": {
+      "title": "Interaction",
+      "description": "Registro na linha do tempo do contato.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["ligacao", "whatsapp", "email", "reuniao", "visita", "nota", "etapa"] },
+        "date": { "type": "string", "maxLength": 32 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "attachments": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "date", "summary", "createdBy", "attachments", "createdAt"]
+    },
+    "Pipeline": {
+      "title": "Pipeline",
+      "description": "Funil de relacionamento ou vendas no CRM.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["investidores", "vendas", "personalizado"] },
+        "stages": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "kind", "stages", "createdAt"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "Card do Kanban de funil do CRM.",
+      "type": "object",
+      "properties": {
+        "pipelineId": { "type": "string", "maxLength": 128 },
+        "stageId": { "type": "string", "maxLength": 128 },
+        "contactId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "valueUsd": { "type": "number" },
+        "expectedDate": { "type": "string", "maxLength": 20 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["aberto", "ganho", "perdido"] },
+        "lostReason": { "type": "string", "maxLength": 400 },
+        "position": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pipelineId", "stageId", "contactId", "title", "valueUsd", "ownerId", "status", "position", "createdAt", "updatedAt"]
+    },
+    "CrmTask": {
+      "title": "CrmTask",
+      "description": "Tarefa e lembrete de acompanhamento do CRM.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "contactId": { "type": ["string", "null"] },
+        "dealId": { "type": ["string", "null"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "priority": { "type": "string", "enum": ["baixa", "media", "alta"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "done": { "type": "boolean" },
+        "doneAt": { "type": ["string", "null"], "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "dueDate", "priority", "ownerId", "done", "createdAt"]
+    },
+    "MessageTemplate": {
+      "title": "MessageTemplate",
+      "description": "Modelo de mensagem WhatsApp em PT ou ES com variáveis.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "language": { "type": "string", "enum": ["pt", "es"] },
+        "body": { "type": "string", "maxLength": 2500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "language", "body"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Comunicado segmentado enviado pelo CRM.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "segment": { "type": "string", "maxLength": 160 },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "sentBy": { "type": "string", "maxLength": 128 },
+        "recipientsCount": { "type": "number" }
+      },
+      "required": ["title", "body", "segment", "sentAt", "sentBy", "recipientsCount"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pedido comercial de comprador de peixe.",
+      "type": "object",
+      "properties": {
+        "contactId": { "type": "string", "maxLength": 128 },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "totalUsd": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "PYG"] },
+        "deliveryDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["novo", "separando", "entregue", "pago", "cancelado"] },
+        "destino": { "type": "string", "enum": ["ciclo_cotistas", "unidade_interna"] },
+        "unitId": { "type": ["string", "null"] },
+        "cycleId": { "type": "string", "maxLength": 128 },
+        "tankId": { "type": "string", "maxLength": 128 },
+        "saleId": { "type": ["string", "null"] },
+        "ledgerEntryId": { "type": ["string", "null"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactId", "items", "totalUsd", "currency", "deliveryDate", "status", "cycleId", "tankId", "createdAt"]
+    },
+    "FarmUnit": {
+      "title": "FarmUnit",
+      "description": "Unidade produtiva da fazenda (piscicultura pública ou unidades internas).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["piscicultura", "granja", "engorda_curta", "outro"] },
+        "visibility": { "type": "string", "enum": ["publica", "interna"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "kind", "visibility", "description", "active", "createdAt"]
+    },
+    "HenHouse": {
+      "title": "HenHouse",
+      "description": "Galpão de poedeiras da unidade interna Granja.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "birds": { "type": "number" },
+        "breed": { "type": "string", "maxLength": 120 },
+        "housedAt": { "type": "string", "maxLength": 20 },
+        "phase": { "type": "string", "enum": ["cria", "recria", "postura"] },
+        "equipment": { "type": "array", "items": { "type": "string" } },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "name", "birds", "breed", "housedAt", "phase", "equipment", "active", "createdAt"]
+    },
+    "EggProduction": {
+      "title": "EggProduction",
+      "description": "Registro diário de coleta, quebras e venda de ovos.",
+      "type": "object",
+      "properties": {
+        "henHouseId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "collected": { "type": "number" },
+        "broken": { "type": "number" },
+        "sold": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["henHouseId", "date", "collected", "broken", "sold", "createdBy", "createdAt"]
+    },
+    "InternalBatch": {
+      "title": "InternalBatch",
+      "description": "Lote interno de engorda curta de juvenis (fora dos ciclos de cotistas).",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "maxLength": 128 },
+        "tankId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "initialCount": { "type": "number" },
+        "initialWeightG": { "type": "number" },
+        "juvenilePriceUsd": { "type": "number" },
+        "targetWeightG": { "type": "number" },
+        "status": { "type": "string", "enum": ["ativo", "finalizado"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "tankId", "name", "startDate", "initialCount", "initialWeightG", "juvenilePriceUsd", "targetWeightG", "status", "createdAt"]
+    },
+    "CompanyLedgerEntry": {
+      "title": "CompanyLedgerEntry",
+      "description": "Movimentação exclusiva do Caixa da Empresa (somente admin).",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "type": { "type": "string", "enum": ["entrada", "saida"] },
+        "origin": { "type": "string", "enum": ["capital_proprio", "parte_empresa_ciclo", "venda_unidade_interna", "gasto_unidade_interna", "aporte_empresa_ao_ciclo", "outro"] },
+        "unitId": { "type": ["string", "null"] },
+        "cycleId": { "type": ["string", "null"] },
+        "amountUsd": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "receiptUrl": { "type": "string", "maxLength": 2000 },
+        "receiptFileName": { "type": "string", "maxLength": 255 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "type", "origin", "amountUsd", "description", "createdBy", "createdAt"]
+    },
+    "CycleAdvance": {
+      "title": "CycleAdvance",
+      "description": "Aporte financeiro transferido do Caixa da Empresa para um ciclo.",
+      "type": "object",
+      "properties": {
+        "cycleId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "amountUsd": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "ledgerEntryId": { "type": "string", "maxLength": 128 },
+        "participantIds": { "type": "array", "items": { "type": "string" } },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cycleId", "date", "amountUsd", "description", "ledgerEntryId", "participantIds", "createdBy", "createdAt"]
+    },
+    "OperatorExpense": {
+      "title": "OperatorExpense",
+      "description": "Despesa lançada pelo operador com foto da nota aguardando aprovação do admin.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "targetKind": { "type": "string", "enum": ["ciclo", "unidade_interna"] },
+        "cycleId": { "type": ["string", "null"] },
+        "tankId": { "type": ["string", "null"] },
+        "unitId": { "type": ["string", "null"] },
+        "categoryId": { "type": ["string", "null"] },
+        "description": { "type": "string", "maxLength": 400 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "PYG"] },
+        "amountUsd": { "type": "number" },
+        "rateUsed": { "type": "number" },
+        "receiptUrl": { "type": "string", "maxLength": 2000 },
+        "receiptFileName": { "type": "string", "maxLength": 255 },
+        "status": { "type": "string", "enum": ["pendente", "aprovado", "recusado"] },
+        "rejectReason": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "targetKind", "description", "amount", "currency", "amountUsd", "rateUsed", "status", "createdBy", "createdAt"]
+    },
+    "VisitSlot": {
+      "title": "VisitSlot",
+      "description": "Horário disponível para agendamento de visita à fazenda.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "capacity": { "type": "number" },
+        "booked": { "type": "number" },
+        "meetingPoint": { "type": "string", "maxLength": 300 },
+        "mapsUrl": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "startTime", "endTime", "capacity", "booked", "meetingPoint", "mapsUrl", "active", "createdAt"]
+    },
+    "VisitBooking": {
+      "title": "VisitBooking",
+      "description": "Reserva confirmada de visita à fazenda.",
+      "type": "object",
+      "properties": {
+        "slotId": { "type": "string", "maxLength": 128 },
+        "slotDate": { "type": "string", "maxLength": 20 },
+        "slotStartTime": { "type": "string", "maxLength": 10 },
+        "slotEndTime": { "type": "string", "maxLength": 10 },
+        "contactId": { "type": ["string", "null"] },
+        "userId": { "type": ["string", "null"] },
+        "name": { "type": "string", "maxLength": 140 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "people": { "type": "number" },
+        "peopleNames": { "type": "array", "items": { "type": "string" } },
+        "interests": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["agendada", "confirmada", "realizada", "cancelada", "nao_compareceu"] },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slotId", "slotDate", "slotStartTime", "slotEndTime", "name", "whatsapp", "people", "peopleNames", "interests", "status", "photos", "createdAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Registro imutável de alterações administrativas e operacionais.",
+      "type": "object",
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "enum": ["create", "update", "delete"] },
+        "entity": { "type": "string", "maxLength": 64 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "cycleId": { "type": ["string", "null"] },
+        "visibleToParticipantIds": { "type": "array", "items": { "type": "string" } },
+        "before": { "type": ["object", "null"] },
+        "after": { "type": ["object", "null"] },
+        "justification": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["at", "userId", "userName", "action", "entity", "entityId", "visibleToParticipantIds", "before", "after"]
+    },
+    "SiteShowcaseContent": {
+      "title": "SiteShowcaseContent",
+      "description": "Conteúdo editável da vitrine pública em PT e ES.",
+      "type": "object",
+      "properties": {
+        "heroEyebrowPt": { "type": "string", "maxLength": 200 },
+        "heroEyebrowEs": { "type": "string", "maxLength": 200 },
+        "heroTitlePt": { "type": "string", "maxLength": 300 },
+        "heroTitleEs": { "type": "string", "maxLength": 300 },
+        "heroSubtitlePt": { "type": "string", "maxLength": 1500 },
+        "heroSubtitleEs": { "type": "string", "maxLength": 1500 },
+        "heroImageUrl": { "type": "string", "maxLength": 2000 },
+        "springImageUrl": { "type": "string", "maxLength": 2000 },
+        "aeratorsImageUrl": { "type": "string", "maxLength": 2000 },
+        "farmStoryTitlePt": { "type": "string", "maxLength": 300 },
+        "farmStoryTitleEs": { "type": "string", "maxLength": 300 },
+        "farmStoryBodyPt": { "type": "string", "maxLength": 4000 },
+        "farmStoryBodyEs": { "type": "string", "maxLength": 4000 },
+        "commitments": { "type": "array", "items": { "type": "object" } },
+        "faqItems": { "type": "array", "items": { "type": "object" } },
+        "legalDisclaimerPt": { "type": "string", "maxLength": 2000 },
+        "legalDisclaimerEs": { "type": "string", "maxLength": 2000 },
+        "instagramUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "whatsappDisplay": { "type": "string", "maxLength": 50 },
+        "mapLat": { "type": "number" },
+        "mapLng": { "type": "number" },
+        "mapZoom": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroTitlePt", "heroTitleEs", "heroSubtitlePt", "heroSubtitleEs", "commitments", "faqItems"]
+    },
+    "PublicUpdate": {
+      "title": "PublicUpdate",
+      "description": "Novidades públicas da fazenda exibidas na vitrine.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEs": { "type": "string", "maxLength": 200 },
+        "bodyPt": { "type": "string", "maxLength": 2500 },
+        "bodyEs": { "type": "string", "maxLength": 2500 },
+        "type": { "type": "string", "enum": ["povoamento", "despesca", "melhoria"] },
+        "media": { "type": "array", "items": { "type": "string" } },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "titlePt", "titleEs", "bodyPt", "bodyEs", "type", "media", "createdBy", "createdAt"]
+    },
+    "RateHistoryEntry": {
+      "title": "RateHistoryEntry",
+      "description": "Histórico de alterações das cotações de câmbio.",
+      "type": "object",
+      "properties": {
+        "usdToPyg": { "type": "number" },
+        "usdToBrl": { "type": "number" },
+        "changedBy": { "type": "string", "maxLength": 128 },
+        "changedByName": { "type": "string", "maxLength": 120 },
+        "changedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["usdToPyg", "usdToBrl", "changedBy", "changedByName", "changedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis de investidores, operadores e administradores."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Mensagens enviadas pelo formulário de contato público."
+    },
+    "/visitRequests/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitRequest" },
+      "description": "Pedidos de agendamento de visita à fazenda (legado)."
+    },
+    "/publicStats/{statId}": {
+      "schema": { "$ref": "#/entities/PublicStats" },
+      "description": "Números públicos da fazenda."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GlobalSettings" },
+      "description": "Configurações globais de cota, câmbio, prazo e instruções."
+    },
+    "/tanks/{tankId}": {
+      "schema": { "$ref": "#/entities/Tank" },
+      "description": "Tanques físicos da fazenda."
+    },
+    "/cycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/Cycle" },
+      "description": "Ciclos produtivos, regra de rateio e fechamento."
+    },
+    "/cycles/{cycleId}/tanks/{tankId}": {
+      "schema": { "$ref": "#/entities/CycleTankAllocation" },
+      "description": "Alocação de cotas e produção esperada por tanque no ciclo."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Reservas de cotas aguardando pagamento e confirmação."
+    },
+    "/holdings/{holdingId}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "Cotas confirmadas de investidores."
+    },
+    "/termAcceptances/{acceptanceId}": {
+      "schema": { "$ref": "#/entities/TermAcceptance" },
+      "description": "Aceites dos termos de participação por usuário e ciclo."
+    },
+    "/expenseCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ExpenseCategory" },
+      "description": "Categorias de custos e investimentos."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Despesas diretas e gerais dos ciclos."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Vendas de peixes dos tanques e ciclos."
+    },
+    "/biometrics/{biometricId}": {
+      "schema": { "$ref": "#/entities/Biometric" },
+      "description": "Biometrias periódicas dos tanques."
+    },
+    "/tankPosts/{postId}": {
+      "schema": { "$ref": "#/entities/TankPost" },
+      "description": "Posts operacionais da linha do tempo do tanque."
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/Payout" },
+      "description": "Distribuições parciais e finais por ciclo."
+    },
+    "/payouts/{payoutId}/items/{userId}": {
+      "schema": { "$ref": "#/entities/PayoutItem" },
+      "description": "Rateio por investidor dentro de uma distribuição."
+    },
+    "/notifications/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Notificações privadas do investidor."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Contatos privados do CRM (somente admin)."
+    },
+    "/contacts/{contactId}/interactions/{interactionId}": {
+      "schema": { "$ref": "#/entities/Interaction" },
+      "description": "Interações registradas na ficha do contato (somente admin)."
+    },
+    "/pipelines/{pipelineId}": {
+      "schema": { "$ref": "#/entities/Pipeline" },
+      "description": "Funis Kanban do CRM (somente admin)."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "Oportunidades/cards nos funis do CRM (somente admin)."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CrmTask" },
+      "description": "Tarefas e lembretes do CRM (somente admin)."
+    },
+    "/messageTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/MessageTemplate" },
+      "description": "Modelos de mensagem WhatsApp PT/ES (somente admin)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Histórico de comunicados segmentados enviados (somente admin)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pedidos comerciais de compradores vinculados a ciclos/tanques ou unidades internas (somente admin)."
+    },
+    "/units/{unitId}": {
+      "schema": { "$ref": "#/entities/FarmUnit" },
+      "description": "Unidades produtivas públicas e internas."
+    },
+    "/henHouses/{henHouseId}": {
+      "schema": { "$ref": "#/entities/HenHouse" },
+      "description": "Galpões da unidade interna Granja."
+    },
+    "/eggProduction/{entryId}": {
+      "schema": { "$ref": "#/entities/EggProduction" },
+      "description": "Registros diários de postura de ovos."
+    },
+    "/internalBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/InternalBatch" },
+      "description": "Lotes internos de engorda curta de juvenis (somente admin)."
+    },
+    "/companyLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/CompanyLedgerEntry" },
+      "description": "Movimentações exclusivas do Caixa da Empresa (somente admin)."
+    },
+    "/cycleAdvances/{advanceId}": {
+      "schema": { "$ref": "#/entities/CycleAdvance" },
+      "description": "Aportes do Caixa da Empresa para ciclos de cotistas."
+    },
+    "/operatorExpenses/{expId}": {
+      "schema": { "$ref": "#/entities/OperatorExpense" },
+      "description": "Gastos pendentes lançados por operadores aguardando aprovação do admin."
+    },
+    "/visitSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/VisitSlot" },
+      "description": "Agenda pública de horários disponíveis para visitas à fazenda."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitBooking" },
+      "description": "Visitas agendadas e realizadas na fazenda."
+    },
+    "/auditLog/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Trilha de auditoria imutável das alterações do sistema."
+    },
+    "/siteContent/{docId}": {
+      "schema": { "$ref": "#/entities/SiteShowcaseContent" },
+      "description": "Conteúdo editável da vitrine pública."
+    },
+    "/publicUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/PublicUpdate" },
+      "description": "Novidades públicas da fazenda."
+    },
+    "/rateHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/RateHistoryEntry" },
+      "description": "Histórico de alterações cambiais."
+    }
+  }
+}

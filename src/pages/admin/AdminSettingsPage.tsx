@@ -1,0 +1,369 @@
+import React, { useEffect, useState } from 'react';
+import { Save, CheckCircle2, Sparkles } from 'lucide-react';
+import { DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import { useI18n } from '@/src/i18n';
+import { getPublicStats, updatePublicStatsByAdmin } from '@/src/services/firebase/publicData';
+import { getGlobalSettings, listRateHistory, updateGlobalSettings } from '@/src/services/firebase/settings';
+import { seedPhase2DemoData } from '@/src/services/firebase/seedPhase2';
+import type { PublicStats, RateHistoryEntry } from '@/src/types';
+
+export function AdminSettingsPage() {
+  const { t } = useI18n();
+  const [defaultQuotaPriceUsd, setDefaultQuotaPriceUsd] = useState(
+    DEFAULT_GLOBAL_SETTINGS.defaultQuotaPriceUsd
+  );
+  const [usdToPyg, setUsdToPyg] = useState(DEFAULT_GLOBAL_SETTINGS.usdToPyg);
+  const [usdToBrl, setUsdToBrl] = useState(DEFAULT_GLOBAL_SETTINGS.usdToBrl);
+  const [reservationHours, setReservationHours] = useState(
+    DEFAULT_GLOBAL_SETTINGS.reservationHours
+  );
+  const [companySharePct, setCompanySharePct] = useState(
+    Math.round(DEFAULT_GLOBAL_SETTINGS.defaultCompanyShare * 100)
+  );
+  const [bankInstructions, setBankInstructions] = useState(
+    DEFAULT_GLOBAL_SETTINGS.bankInstructions
+  );
+  const [whatsapp, setWhatsapp] = useState(DEFAULT_GLOBAL_SETTINGS.whatsapp);
+
+  const [stats, setStats] = useState<PublicStats>(DEFAULT_PUBLIC_STATS);
+  const [rateHistory, setRateHistory] = useState<RateHistoryEntry[]>([]);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [savingStats, setSavingStats] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const reloadData = async () => {
+    const [g, s, rh] = await Promise.all([
+      getGlobalSettings(),
+      getPublicStats(),
+      listRateHistory().catch(() => []),
+    ]);
+    setDefaultQuotaPriceUsd(g.defaultQuotaPriceUsd);
+    setUsdToPyg(g.usdToPyg);
+    setUsdToBrl(g.usdToBrl);
+    setReservationHours(g.reservationHours);
+    setCompanySharePct(Math.round(g.defaultCompanyShare * 100));
+    setBankInstructions(g.bankInstructions);
+    setWhatsapp(g.whatsapp);
+    setStats(s);
+    setRateHistory(rh);
+  };
+
+  useEffect(() => {
+    void reloadData();
+  }, []);
+
+  const handleSaveGlobal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setSavedNotice(null);
+    setErrorMsg(null);
+    try {
+      await updateGlobalSettings({
+        defaultQuotaPriceUsd,
+        usdToPyg,
+        usdToBrl,
+        reservationHours,
+        defaultCompanyShare: companySharePct / 100,
+        bankInstructions,
+        whatsapp,
+      });
+      await reloadData();
+      setSavedNotice(t.investor.profileSaved);
+    } catch {
+      setErrorMsg(t.common.genericError);
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleSaveStats = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingStats(true);
+    setSavedNotice(null);
+    setErrorMsg(null);
+    try {
+      await updatePublicStatsByAdmin(stats);
+      setSavedNotice(t.investor.profileSaved);
+    } catch {
+      setErrorMsg(t.common.genericError);
+    } finally {
+      setSavingStats(false);
+    }
+  };
+
+  const handleSeed = async () => {
+    setSeeding(true);
+    setSavedNotice(null);
+    setErrorMsg(null);
+    try {
+      await seedPhase2DemoData();
+      setSavedNotice(t.phase2.adminTanks.seedSuccess);
+    } catch {
+      setErrorMsg(t.common.genericError);
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#08324A]">
+          {t.phase2.adminSettings.title}
+        </h1>
+        <p className="text-sm text-[#08324A]/70">{t.phase2.adminSettings.subtitle}</p>
+      </div>
+
+      {savedNotice && (
+        <div className="p-3.5 rounded-xl bg-[#2BB673]/10 border border-[#2BB673]/25 text-sm text-[#2BB673] font-medium flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>{savedNotice}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-[#E85D4A]/10 border border-[#E85D4A]/25 text-sm text-[#E85D4A] font-medium">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* settings/global */}
+      <form
+        onSubmit={handleSaveGlobal}
+        className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#0E7C86]/12 space-y-5"
+      >
+        <h2 className="font-display text-lg font-bold text-[#08324A]">settings/global</h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.defaultQuotaPrice}
+            </label>
+            <input
+              type="number"
+              min={1}
+              value={defaultQuotaPriceUsd}
+              onChange={(e) => setDefaultQuotaPriceUsd(Number(e.target.value) || 200)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.usdToPyg}
+            </label>
+            <input
+              type="number"
+              min={1}
+              value={usdToPyg}
+              onChange={(e) => setUsdToPyg(Number(e.target.value) || 7800)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.usdToBrl}
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min={0.1}
+              value={usdToBrl}
+              onChange={(e) => setUsdToBrl(Number(e.target.value) || 5.85)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.reservationHours}
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={720}
+              value={reservationHours}
+              onChange={(e) => setReservationHours(Number(e.target.value) || 48)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.defaultCompanyShare}
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={companySharePct}
+              onChange={(e) =>
+                setCompanySharePct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.whatsapp}
+            </label>
+            <input
+              type="text"
+              maxLength={30}
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#08324A]">
+            {t.phase2.adminSettings.bankInstructions}
+          </label>
+          <textarea
+            rows={4}
+            maxLength={3000}
+            value={bankInstructions}
+            onChange={(e) => setBankInstructions(e.target.value)}
+            className="w-full px-4 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={savingSettings}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] text-white text-sm font-semibold hover:bg-[#dc7a1a] disabled:opacity-50 cursor-pointer"
+        >
+          <Save className="w-4 h-4" />
+          {savingSettings ? t.common.saving : t.common.save}
+        </button>
+      </form>
+
+      {/* publicStats/farm */}
+      <form
+        onSubmit={handleSaveStats}
+        className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#0E7C86]/12 space-y-5"
+      >
+        <h2 className="font-display text-lg font-bold text-[#08324A]">
+          {t.home.statsTitle} (publicStats/farm)
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.home.statsLabels.hectares}
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={stats.hectares}
+              onChange={(e) => setStats({ ...stats, hectares: Number(e.target.value) || 0 })}
+              className="w-full px-3.5 py-2 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.home.statsLabels.activeTanks}
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={stats.activeTanks}
+              onChange={(e) => setStats({ ...stats, activeTanks: Number(e.target.value) || 0 })}
+              className="w-full px-3.5 py-2 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.home.statsLabels.kgProduced}
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={stats.kgProduced}
+              onChange={(e) => setStats({ ...stats, kgProduced: Number(e.target.value) || 0 })}
+              className="w-full px-3.5 py-2 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.home.statsLabels.visitsCompleted}
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={stats.visitsCompleted}
+              onChange={(e) =>
+                setStats({ ...stats, visitsCompleted: Number(e.target.value) || 0 })
+              }
+              className="w-full px-3.5 py-2 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+          <button
+            type="submit"
+            disabled={savingStats}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#08324A] text-white text-sm font-semibold hover:bg-[#0E7C86] cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            {savingStats ? t.common.saving : t.common.save}
+          </button>
+
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={handleSeed}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFF6E6] border border-[#F28C28]/35 text-[#08324A] text-xs font-semibold hover:bg-[#F28C28]/15 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-[#F28C28]" />
+            {seeding ? t.common.loading : t.phase2.adminTanks.seedBtn}
+          </button>
+        </div>
+      </form>
+
+      {/* FX Rate History */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#0E7C86]/12 space-y-4">
+        <h2 className="font-display text-lg font-bold text-[#08324A]">
+          Histórico de cotações FX (rateHistory)
+        </h2>
+        {rateHistory.length === 0 ? (
+          <p className="text-xs text-[#08324A]/60">
+            Nenhuma alteração de cotação registrada ainda. Ao atualizar PYG ou BRL acima, o histórico passa a ser gravado automaticamente.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#0E7C86]/15 text-[#08324A]/65">
+                  <th className="py-2 pr-4">Data / Hora</th>
+                  <th className="py-2 pr-4 text-right">USD → PYG</th>
+                  <th className="py-2 pr-4 text-right">USD → BRL</th>
+                  <th className="py-2">Alterado por</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#0E7C86]/10">
+                {rateHistory.slice(0, 20).map((rh) => (
+                  <tr key={rh.id}>
+                    <td className="py-2 pr-4 tabular-nums">
+                      {rh.changedAt?.toDate?.().toLocaleString('pt-BR') || '—'}
+                    </td>
+                    <td className="py-2 pr-4 text-right font-semibold tabular-nums">
+                      {rh.usdToPyg.toLocaleString('pt-BR')}
+                    </td>
+                    <td className="py-2 pr-4 text-right font-semibold tabular-nums">
+                      {rh.usdToBrl.toFixed(2)}
+                    </td>
+                    <td className="py-2 text-[#08324A]/80">{rh.changedByName || rh.changedBy}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
