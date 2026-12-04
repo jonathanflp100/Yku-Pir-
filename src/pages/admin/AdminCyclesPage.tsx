@@ -21,7 +21,7 @@ import type {
   Tank,
 } from '@/src/types';
 import { useI18n } from '@/src/i18n';
-import { DEFAULT_CYCLE_TERMS_TEXT } from '@/src/data/phase2Demo';
+import { DEFAULT_CYCLE_TERMS_TEXT, MAX_QUOTAS_PER_TANK } from '@/src/data/farmConfig';
 import {
   calculateAllScenarios,
   isCapOverBudget,
@@ -47,6 +47,7 @@ export function AdminCyclesPage() {
   const [activeTanks, setActiveTanks] = useState<Tank[]>([]);
   const [defaultPrice, setDefaultPrice] = useState(200);
   const [defaultCompanyShare, setDefaultCompanyShare] = useState(0.6);
+  const [programClosed, setProgramClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -105,6 +106,7 @@ export function AdminCyclesPage() {
       setActiveTanks(allTanks.filter((tk) => tk.status === 'ativo' && tk.visibility !== 'interna'));
       setDefaultPrice(settings.defaultQuotaPriceUsd);
       setDefaultCompanyShare(settings.defaultCompanyShare);
+      setProgramClosed(settings.programClosed === true);
 
       const withTanks = await Promise.all(
         cyclesList.map(async (c) => ({
@@ -125,6 +127,7 @@ export function AdminCyclesPage() {
   }, []);
 
   const openNewWizard = () => {
+    if (programClosed) return;
     setEditingCycle(null);
     setStep(0);
     setName('');
@@ -194,6 +197,12 @@ export function AdminCyclesPage() {
   const maxCapUsd = totalQuotas * quotaPriceUsd;
   const allocationPctSum = fundAllocation.reduce((acc, f) => acc + (Number(f.percentage) || 0), 0);
   const overBudget = isCapOverBudget(maxCapUsd, budgetUsd);
+  const hasTankOverMax = selectedTanks.some((tk) => tk.quotaLimit > MAX_QUOTAS_PER_TANK);
+  const hasTankBelowCommitted = Boolean(
+    editingCycle &&
+      editingCycle.status !== 'rascunho' &&
+      selectedTanks.some((tk) => tk.quotaLimit < tk.quotasSold + tk.quotasReserved)
+  );
 
   const previewScenarios = calculateAllScenarios({
     model,
@@ -240,6 +249,16 @@ export function AdminCyclesPage() {
     setErrorMsg(null);
     if (!name.trim() || !description.trim() || selectedTanks.length === 0) {
       setErrorMsg(t.common.requiredField);
+      return;
+    }
+    if (hasTankOverMax) {
+      setErrorMsg(t.phase2.adminCycles.maxQuotasTankHint);
+      setStep(2);
+      return;
+    }
+    if (hasTankBelowCommitted) {
+      setErrorMsg(t.phase2.adminCycles.limitLockHint);
+      setStep(2);
       return;
     }
     if (Math.round(allocationPctSum) !== 100) {
@@ -299,9 +318,16 @@ export function AdminCyclesPage() {
       await loadAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : t.common.genericError;
-      setErrorMsg(msg);
-      if (msg.toLowerCase().includes('justificativa')) {
-        setStep(5);
+      if (msg === 'PROGRAM_CLOSED') {
+        setErrorMsg(t.phase2.publicTanks.programClosedBanner);
+      } else if (msg === 'QUOTA_LIMIT_MAX_100') {
+        setErrorMsg(t.phase2.adminCycles.maxQuotasTankHint);
+        setStep(2);
+      } else {
+        setErrorMsg(msg);
+        if (msg.toLowerCase().includes('justificativa')) {
+          setStep(5);
+        }
       }
     } finally {
       setSaving(false);
@@ -349,13 +375,21 @@ export function AdminCyclesPage() {
         </div>
         <button
           type="button"
+          disabled={programClosed}
           onClick={openNewWizard}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F28C28] text-white text-sm font-semibold hover:bg-[#dc7a1a] transition-colors shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F28C28] text-white text-sm font-semibold hover:bg-[#dc7a1a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {t.phase2.adminCycles.newCycle}
         </button>
       </div>
+
+      {programClosed && (
+        <div className="p-3.5 rounded-xl bg-[#FFF6E6] border border-[#F28C28]/35 text-sm text-[#08324A] font-medium flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#F28C28] shrink-0" />
+          <span>{t.phase2.publicTanks.programClosedBanner}</span>
+        </div>
+      )}
 
       {errorMsg && !wizardOpen && (
         <div className="p-3.5 rounded-xl bg-[#E85D4A]/10 border border-[#E85D4A]/25 text-sm text-[#E85D4A] font-medium">
@@ -420,9 +454,9 @@ export function AdminCyclesPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={busyId === cycle.id}
+                    disabled={busyId === cycle.id || programClosed}
                     onClick={() => cycle.id && handleDuplicate(cycle.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] hover:bg-[#F5FAFA] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] hover:bg-[#F5FAFA] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {t.phase2.adminCycles.duplicate}
@@ -659,11 +693,17 @@ export function AdminCyclesPage() {
             {step === 2 && (
               <div className="space-y-4">
                 <p className="text-xs text-[#08324A]/75">
-                  {t.phase2.adminCycles.selectActiveTanks}
+                  {t.phase2.adminCycles.selectActiveTanks} ·{' '}
+                  <strong className="text-[#0E7C86]">{t.phase2.adminCycles.maxQuotasTankHint}</strong>
                 </p>
                 {editingCycle && editingCycle.status !== 'rascunho' && (
                   <p className="text-xs font-medium text-[#F28C28]">
                     {t.phase2.adminCycles.limitLockHint}
+                  </p>
+                )}
+                {hasTankOverMax && (
+                  <p className="text-xs font-semibold text-[#E85D4A]">
+                    {t.phase2.adminCycles.maxQuotasTankHint}
                   </p>
                 )}
 
@@ -716,6 +756,7 @@ export function AdminCyclesPage() {
                                     ? alloc.quotasSold + alloc.quotasReserved
                                     : 1
                                 }
+                                max={MAX_QUOTAS_PER_TANK}
                                 value={alloc.quotaLimit}
                                 onChange={(e) =>
                                   tank.id &&
@@ -725,8 +766,17 @@ export function AdminCyclesPage() {
                                     Number(e.target.value) || 1
                                   )
                                 }
-                                className="w-24 px-2.5 py-1.5 rounded-lg border border-[#0E7C86]/25 text-xs tabular-nums"
+                                className={`w-24 px-2.5 py-1.5 rounded-lg border text-xs tabular-nums ${
+                                  alloc.quotaLimit > MAX_QUOTAS_PER_TANK
+                                    ? 'border-[#E85D4A] bg-[#E85D4A]/10 text-[#E85D4A]'
+                                    : 'border-[#0E7C86]/25'
+                                }`}
                               />
+                              {alloc.quotaLimit > MAX_QUOTAS_PER_TANK && (
+                                <span className="block text-[10px] font-semibold text-[#E85D4A] mt-0.5">
+                                  Max {MAX_QUOTAS_PER_TANK}
+                                </span>
+                              )}
                             </div>
                             <div>
                               <label className="block text-[11px] text-[#08324A]/60">
@@ -1115,20 +1165,30 @@ export function AdminCyclesPage() {
                   <>
                     <button
                       type="button"
-                      disabled={saving}
+                      disabled={
+                        saving ||
+                        hasTankOverMax ||
+                        hasTankBelowCommitted ||
+                        (programClosed && !editingCycle)
+                      }
                       onClick={() =>
                         handleSaveWizard(editingCycle ? editingCycle.status : 'rascunho')
                       }
-                      className="px-4 py-2.5 rounded-xl border border-[#0E7C86]/30 text-[#0E7C86] text-xs font-semibold hover:bg-[#0E7C86]/5 cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl border border-[#0E7C86]/30 text-[#0E7C86] text-xs font-semibold hover:bg-[#0E7C86]/5 disabled:opacity-45 cursor-pointer"
                     >
                       {saving ? t.common.saving : t.phase2.adminCycles.saveDraft}
                     </button>
                     {(!editingCycle || editingCycle.status === 'rascunho') && (
                       <button
                         type="button"
-                        disabled={saving}
+                        disabled={
+                          saving ||
+                          hasTankOverMax ||
+                          hasTankBelowCommitted ||
+                          (programClosed && !editingCycle)
+                        }
                         onClick={() => handleSaveWizard('captando')}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#F28C28] text-white text-xs font-semibold hover:bg-[#dc7a1a] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#F28C28] text-white text-xs font-semibold hover:bg-[#dc7a1a] disabled:opacity-45 cursor-pointer"
                       >
                         <Rocket className="w-3.5 h-3.5" />
                         {t.phase2.adminCycles.publish}

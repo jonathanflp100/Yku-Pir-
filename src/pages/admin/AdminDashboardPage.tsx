@@ -13,6 +13,7 @@ import {
   Sparkles,
   DollarSign,
   Activity,
+  Wallet,
 } from 'lucide-react';
 import type {
   Contact,
@@ -20,6 +21,7 @@ import type {
   Cycle,
   Deal,
   Order,
+  RecoveryCredit,
   Reservation,
   UserProfile,
 } from '@/src/types';
@@ -28,6 +30,7 @@ import { useI18n } from '@/src/i18n';
 import { listUsersForAdmin } from '@/src/services/firebase/users';
 import { listCycles } from '@/src/services/firebase/cycles';
 import { listAllReservationsForAdmin } from '@/src/services/firebase/quotas';
+import { listOpenRecoveryCreditsForAdmin } from '@/src/services/firebase/recovery';
 import { listContacts, listDeals, listOrders, listTasks, toggleTaskDone } from '@/src/services/firebase/crm';
 import { syncSystemRecordsToCrm } from '@/src/services/firebase/crmSync';
 import { daysSinceValue, isDealStalled, isTaskOverdue, timestampToMs } from '@/src/utils/crmHelpers';
@@ -46,6 +49,7 @@ export function AdminDashboardPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [tasks, setTasks] = useState<CrmTask[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [openRecoveryCredits, setOpenRecoveryCredits] = useState<RecoveryCredit[]>([]);
 
   const loadAll = async (runAutoSync = false) => {
     setLoading(true);
@@ -53,7 +57,7 @@ export function AdminDashboardPage() {
       if (runAutoSync && profile?.uid) {
         await syncSystemRecordsToCrm(profile.uid);
       }
-      const [uList, cList, rList, ctList, dList, tList, oList] = await Promise.all([
+      const [uList, cList, rList, ctList, dList, tList, oList, rcList] = await Promise.all([
         listUsersForAdmin(),
         listCycles(),
         listAllReservationsForAdmin(),
@@ -61,6 +65,7 @@ export function AdminDashboardPage() {
         listDeals(),
         listTasks(),
         listOrders(),
+        listOpenRecoveryCreditsForAdmin().catch(() => []),
       ]);
       setUsers(uList);
       setCycles(cList);
@@ -69,6 +74,7 @@ export function AdminDashboardPage() {
       setDeals(dList);
       setTasks(tList);
       setOrders(oList);
+      setOpenRecoveryCredits(rcList);
     } finally {
       setLoading(false);
     }
@@ -223,6 +229,40 @@ export function AdminDashboardPage() {
           </p>
         </Link>
       </div>
+
+      {openRecoveryCredits.length > 0 && (
+        <div className="rounded-3xl bg-[#FFF6E6] border border-[#F28C28]/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Wallet className="w-5 h-5 text-[#F28C28] shrink-0 mt-0.5" />
+            <div className="space-y-0.5 text-sm text-[#08324A]">
+              <p className="font-display font-bold">
+                Saldo a recuperar em aberto ({openRecoveryCredits.length})
+              </p>
+              <p className="text-xs text-[#08324A]/80 tabular-nums">
+                Total em aberto: US${' '}
+                {openRecoveryCredits
+                  .reduce((acc, rc) => acc + Math.max(0, rc.amountUsd - rc.paidUsd), 0)
+                  .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
+                — quitado exclusivamente com recursos da empresa.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              to="/admin/unidades"
+              className="px-4 py-2 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86]"
+            >
+              Pagar pelo Caixa da Empresa
+            </Link>
+            <Link
+              to="/admin/pagamentos"
+              className="px-4 py-2 rounded-xl border border-[#0E7C86]/25 bg-white text-xs font-semibold text-[#08324A] hover:border-[#0E7C86]"
+            >
+              {t.admin.nav.payouts}
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* CRM Pulse Widgets */}
       <div className="space-y-3">

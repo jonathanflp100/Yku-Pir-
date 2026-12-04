@@ -1,12 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, ExternalLink, FileDown } from 'lucide-react';
-import type { Cycle, CycleAdvance, Holding, Payout, PayoutItem, Tank } from '@/src/types';
+import { Building2, ExternalLink, FileDown, Wallet } from 'lucide-react';
+import type {
+  Cycle,
+  CycleAdvance,
+  Holding,
+  Payout,
+  PayoutItem,
+  RecoveryCredit,
+  Tank,
+} from '@/src/types';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useI18n } from '@/src/i18n';
 import { listMyHoldings } from '@/src/services/firebase/quotas';
 import { listCycles } from '@/src/services/firebase/cycles';
 import { listPublicTanks } from '@/src/services/firebase/tanks';
 import { getMyPayoutItem, listMyCyclePayouts } from '@/src/services/firebase/payouts';
+import { listMyRecoveryCredits } from '@/src/services/firebase/recovery';
 import { listMyCycleAdvances } from '@/src/services/firebase/units';
 import { exportInvestorStatementPdf, type InvestorStatementEntry } from '@/src/utils/pdfExport';
 
@@ -25,6 +34,7 @@ export function InvestorStatementPage() {
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [itemsByPayout, setItemsByPayout] = useState<Record<string, PayoutItem | null>>({});
   const [cycleAdvances, setCycleAdvances] = useState<CycleAdvance[]>([]);
+  const [recoveryCredits, setRecoveryCredits] = useState<RecoveryCredit[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -36,14 +46,16 @@ export function InvestorStatementPage() {
       listPublicTanks(),
       listMyCyclePayouts(user.uid),
       listMyCycleAdvances(user.uid),
+      listMyRecoveryCredits(user.uid).catch(() => []),
     ])
-      .then(async ([hList, cList, tList, pList, advList]) => {
+      .then(async ([hList, cList, tList, pList, advList, rcList]) => {
         if (!active) return;
         setHoldings(hList);
         setCyclesMap(Object.fromEntries(cList.filter((c) => c.id).map((c) => [c.id!, c])));
         setTanksMap(Object.fromEntries(tList.filter((tk) => tk.id).map((tk) => [tk.id!, tk])));
         setPayouts(pList);
         setCycleAdvances(advList);
+        setRecoveryCredits(rcList);
 
         const entries = await Promise.all(
           pList
@@ -111,6 +123,12 @@ export function InvestorStatementPage() {
   }, [holdings, payouts, itemsByPayout, cyclesMap, tanksMap]);
 
   const totalReceivedUsd = Number((totalCapitalReturnedUsd + totalProfitReceivedUsd).toFixed(2));
+  const openRecoveryBalanceUsd = Number(
+    recoveryCredits
+      .filter((rc) => rc.status === 'aberto')
+      .reduce((acc, rc) => acc + Math.max(0, rc.amountUsd - rc.paidUsd), 0)
+      .toFixed(2)
+  );
 
   if (loading) {
     return (
@@ -175,6 +193,98 @@ export function InvestorStatementPage() {
           </p>
         </div>
       </div>
+
+      {/* Recovery Credits (Saldo a recuperar) */}
+      {recoveryCredits.length > 0 && (
+        <div className="bg-white rounded-3xl p-6 border border-[#F28C28]/35 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-5 h-5 text-[#F28C28]" />
+              <h2 className="font-display text-base font-bold text-[#08324A]">
+                {t.phase2.investorHome.recoveryCreditTitle}
+              </h2>
+            </div>
+            {openRecoveryBalanceUsd > 0 && (
+              <span className="text-xs font-bold text-[#F28C28] bg-[#FFF6E6] px-3 py-1 rounded-full tabular-nums">
+                US$ {openRecoveryBalanceUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              </span>
+            )}
+          </div>
+
+          {openRecoveryBalanceUsd > 0 && (
+            <p className="text-xs sm:text-sm text-[#08324A]/80 bg-[#FFF6E6] border border-[#F28C28]/25 rounded-2xl px-4 py-3">
+              {t.phase2.investorHome.recoveryCreditText.replace(
+                '{amount}',
+                openRecoveryBalanceUsd.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })
+              )}
+            </p>
+          )}
+
+          <div className="space-y-3">
+            {recoveryCredits.map((rc) => {
+              const remaining = Number(Math.max(0, rc.amountUsd - rc.paidUsd).toFixed(2));
+              return (
+                <div
+                  key={rc.id}
+                  className="rounded-2xl border border-[#0E7C86]/15 bg-[#F5FAFA]/70 p-4 space-y-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[#08324A]">
+                      {rc.originCycleName}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                        rc.status === 'quitado'
+                          ? 'bg-[#2BB673]/15 text-[#2BB673]'
+                          : 'bg-[#FFF6E6] text-[#F28C28]'
+                      }`}
+                    >
+                      {rc.status === 'quitado' ? 'Quitado' : 'Em aberto'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 tabular-nums text-[#08324A]/80">
+                    <div>
+                      <span className="block text-[11px] text-[#08324A]/60">Valor original</span>
+                      <strong>US$ {rc.amountUsd.toFixed(2)}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-[#08324A]/60">Já recuperado</span>
+                      <strong className="text-[#2BB673]">US$ {rc.paidUsd.toFixed(2)}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-[#08324A]/60">Restante</span>
+                      <strong className="text-[#08324A]">US$ {remaining.toFixed(2)}</strong>
+                    </div>
+                  </div>
+                  {rc.payments && rc.payments.length > 0 && (
+                    <div className="pt-2 border-t border-[#0E7C86]/10 divide-y divide-[#0E7C86]/10">
+                      {rc.payments.map((p) => (
+                        <div key={p.id} className="py-1.5 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-semibold text-[#08324A]">{p.note}</span>
+                            <span className="block text-[11px] text-[#08324A]/60 tabular-nums">
+                              {p.date} ·{' '}
+                              {p.source === 'caixa_empresa'
+                                ? 'Caixa da Empresa'
+                                : 'Parte da empresa no ciclo'}
+                            </span>
+                          </div>
+                          <span className="font-bold text-[#2BB673] tabular-nums shrink-0">
+                            + US$ {p.amountUsd.toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Ledger Table */}
       <div className="bg-white rounded-3xl p-6 border border-[#0E7C86]/12 shadow-sm">

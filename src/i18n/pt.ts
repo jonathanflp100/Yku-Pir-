@@ -483,6 +483,9 @@ export const pt = {
       reservedLabel: 'reservadas',
       soldOutLabel: 'Esgotado',
       participateCta: 'Ver ciclo e participar',
+      emptyTitle: 'Em breve: os tanques serão publicados aqui',
+      emptyCta: 'Agendar visita',
+      programClosedBanner: 'Captação encerrada — o programa Ykuá Pirá não aceita novas reservas.',
     },
     adminNav: {
       reservations: 'Reservas',
@@ -534,6 +537,7 @@ export const pt = {
       maxPerInvestor: 'Máximo de cotas por investidor',
       selectActiveTanks: 'Selecione os tanques ativos e defina limite e kg esperado:',
       quotaLimit: 'Limite de cotas',
+      maxQuotasTankHint: 'Máximo de 100 cotas por tanque',
       expectedKg: 'Kg esperado',
       totalCycleQuotas: 'Total de cotas do ciclo',
       maxCapUsd: 'Captação máxima',
@@ -570,6 +574,7 @@ export const pt = {
       rejectReason: 'Motivo da recusa',
       expiresAt: 'Expira em',
       notifyWhatsApp: 'Avisar WhatsApp',
+      quotaLimitExceededError: 'Confirmar esta reserva ultrapassaria o limite de cotas do tanque.',
     },
     adminSettings: {
       title: 'Configurações Globais',
@@ -591,6 +596,8 @@ export const pt = {
       noHoldingsYet: 'Você ainda não possui cotas confirmadas.',
       exploreOpportunities: 'Ver ciclos em captação',
       confirmedAlert: 'Você possui reservas confirmadas! Acompanhe suas cotas em Meus investimentos.',
+      recoveryCreditTitle: 'Saldo a recuperar',
+      recoveryCreditText: 'Saldo a recuperar: US$ {amount} — a empresa usa a parte dela nos próximos ciclos para cobrir este valor',
     },
     investorInvest: {
       title: 'Onde investir',
@@ -1161,6 +1168,7 @@ export const pt = {
         venda_unidade_interna: 'Venda de unidade interna',
         gasto_unidade_interna: 'Gasto de unidade interna',
         aporte_empresa_ao_ciclo: 'Aporte da empresa ao ciclo',
+        recuperacao_credito: 'Pagamento de saldo a recuperar',
         outro: 'Outro',
       },
       monthlyLedgerChart: 'Entradas vs Saídas mensais (Caixa da Empresa)',

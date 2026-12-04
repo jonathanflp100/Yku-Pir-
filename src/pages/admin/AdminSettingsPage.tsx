@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Save, CheckCircle2, Sparkles } from 'lucide-react';
-import { DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import { Save, CheckCircle2, Sparkles, Lock, AlertTriangle, X } from 'lucide-react';
+import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
 import { useI18n } from '@/src/i18n';
 import { getPublicStats, updatePublicStatsByAdmin } from '@/src/services/firebase/publicData';
-import { getGlobalSettings, listRateHistory, updateGlobalSettings } from '@/src/services/firebase/settings';
+import {
+  getGlobalSettings,
+  getProgramTerminationStatus,
+  listRateHistory,
+  terminateProgramByAdmin,
+  updateGlobalSettings,
+  type ProgramTerminationStatus,
+} from '@/src/services/firebase/settings';
 import { seedPhase2DemoData } from '@/src/services/firebase/seedPhase2';
 import type { PublicStats, RateHistoryEntry } from '@/src/types';
 
@@ -28,17 +34,22 @@ export function AdminSettingsPage() {
 
   const [stats, setStats] = useState<PublicStats>(DEFAULT_PUBLIC_STATS);
   const [rateHistory, setRateHistory] = useState<RateHistoryEntry[]>([]);
+  const [terminationStatus, setTerminationStatus] = useState<ProgramTerminationStatus | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingStats, setSavingStats] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
+  const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
+  const [terminating, setTerminating] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const reloadData = async () => {
-    const [g, s, rh] = await Promise.all([
+    const [g, s, rh, term] = await Promise.all([
       getGlobalSettings(),
       getPublicStats(),
       listRateHistory().catch(() => []),
+      getProgramTerminationStatus().catch(() => null),
     ]);
     setDefaultQuotaPriceUsd(g.defaultQuotaPriceUsd);
     setUsdToPyg(g.usdToPyg);
@@ -49,6 +60,7 @@ export function AdminSettingsPage() {
     setWhatsapp(g.whatsapp);
     setStats(s);
     setRateHistory(rh);
+    setTerminationStatus(term);
   };
 
   useEffect(() => {
@@ -100,11 +112,29 @@ export function AdminSettingsPage() {
     setErrorMsg(null);
     try {
       await seedPhase2DemoData();
+      setSeedConfirmOpen(false);
       setSavedNotice(t.phase2.adminTanks.seedSuccess);
+      await reloadData();
     } catch {
       setErrorMsg(t.common.genericError);
     } finally {
       setSeeding(false);
+    }
+  };
+
+  const handleTerminateProgram = async () => {
+    setTerminating(true);
+    setSavedNotice(null);
+    setErrorMsg(null);
+    try {
+      await terminateProgramByAdmin();
+      setTerminateConfirmOpen(false);
+      setSavedNotice('Programa Ykuá Pirá encerrado formalmente.');
+      await reloadData();
+    } catch {
+      setErrorMsg('Não foi possível encerrar: verifique as 3 condições obrigatórias.');
+    } finally {
+      setTerminating(false);
     }
   };
 
@@ -315,7 +345,7 @@ export function AdminSettingsPage() {
           <button
             type="button"
             disabled={seeding}
-            onClick={handleSeed}
+            onClick={() => setSeedConfirmOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFF6E6] border border-[#F28C28]/35 text-[#08324A] text-xs font-semibold hover:bg-[#F28C28]/15 cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-[#F28C28]" />
@@ -323,6 +353,86 @@ export function AdminSettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Formal Program Termination */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#0E7C86]/12 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold text-[#08324A] flex items-center gap-2">
+              <Lock className="w-4 h-4 text-[#F28C28]" />
+              Encerrar programa
+            </h2>
+            <p className="text-xs text-[#08324A]/70">
+              Encerramento formal das captações e ciclos do programa de cotas Ykuá Pirá.
+            </p>
+          </div>
+          {terminationStatus?.programClosed && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2BB673]">
+              <CheckCircle2 className="w-4 h-4" />
+              Programa formalmente encerrado
+            </span>
+          )}
+        </div>
+
+        {terminationStatus && !terminationStatus.programClosed && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div
+                className={`rounded-2xl p-3.5 border ${
+                  terminationStatus.allCyclesPaid
+                    ? 'bg-[#2BB673]/10 border-[#2BB673]/25 text-[#08324A]'
+                    : 'bg-[#FFF6E6] border-[#F28C28]/30 text-[#08324A]'
+                }`}
+              >
+                <p className="font-semibold">1. Todos os ciclos com status &ldquo;Pago&rdquo;</p>
+                <p className="text-[#08324A]/70 mt-1 tabular-nums">
+                  {terminationStatus.allCyclesPaid
+                    ? 'Condição atendida'
+                    : `${terminationStatus.openCyclesCount} ciclo(s) ainda não pagos`}
+                </p>
+              </div>
+              <div
+                className={`rounded-2xl p-3.5 border ${
+                  terminationStatus.pendingReservationsCount === 0
+                    ? 'bg-[#2BB673]/10 border-[#2BB673]/25 text-[#08324A]'
+                    : 'bg-[#FFF6E6] border-[#F28C28]/30 text-[#08324A]'
+                }`}
+              >
+                <p className="font-semibold">2. Nenhuma reserva pendente</p>
+                <p className="text-[#08324A]/70 mt-1 tabular-nums">
+                  {terminationStatus.pendingReservationsCount === 0
+                    ? 'Condição atendida'
+                    : `${terminationStatus.pendingReservationsCount} reserva(s) pendente(s)`}
+                </p>
+              </div>
+              <div
+                className={`rounded-2xl p-3.5 border ${
+                  terminationStatus.openRecoveryCreditsCount === 0
+                    ? 'bg-[#2BB673]/10 border-[#2BB673]/25 text-[#08324A]'
+                    : 'bg-[#FFF6E6] border-[#F28C28]/30 text-[#08324A]'
+                }`}
+              >
+                <p className="font-semibold">3. Nenhum saldo a recuperar em aberto</p>
+                <p className="text-[#08324A]/70 mt-1 tabular-nums">
+                  {terminationStatus.openRecoveryCreditsCount === 0
+                    ? 'Condição atendida'
+                    : `${terminationStatus.openRecoveryCreditsCount} saldo(s) em aberto`}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!terminationStatus.canCloseProgram || terminating}
+              onClick={() => setTerminateConfirmOpen(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E85D4A] text-white text-xs font-semibold hover:bg-[#d24c3a] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Encerrar programa
+            </button>
+          </>
+        )}
+      </div>
 
       {/* FX Rate History */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#0E7C86]/12 space-y-4">
@@ -364,6 +474,92 @@ export function AdminSettingsPage() {
           </div>
         )}
       </div>
+
+      {/* Dev/Test Seed Confirmation Modal */}
+      {seedConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-[#08324A]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#F28C28]">
+                <AlertTriangle className="w-5 h-5" />
+                <h3 className="font-display text-base font-bold text-[#08324A]">
+                  Apenas para testes / desenvolvimento
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSeedConfirmOpen(false)}
+                className="p-1.5 rounded-lg text-[#08324A]/60 hover:bg-[#F5FAFA] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#08324A]/75 leading-relaxed">
+              Esta ação grava tanques e ciclos fictícios no Firestore apenas para testes em ambiente
+              de desenvolvimento. Nunca execute em produção com dados reais da fazenda.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setSeedConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={() => void handleSeed()}
+                className="px-4 py-2 rounded-xl bg-[#F28C28] text-white text-xs font-semibold hover:bg-[#dc7a1a] disabled:opacity-50 cursor-pointer"
+              >
+                {seeding ? t.common.loading : 'Confirmar (ambiente de teste)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Program Termination Confirmation Modal */}
+      {terminateConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-[#08324A]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-[#08324A]">
+                Confirmar encerramento formal do programa
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTerminateConfirmOpen(false)}
+                className="p-1.5 rounded-lg text-[#08324A]/60 hover:bg-[#F5FAFA] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#08324A]/75 leading-relaxed">
+              O site público e a área do investidor exibirão que o programa foi encerrado
+              formalmente, bloqueando novos cadastros, novos ciclos e novas reservas. Os extratos e
+              históricos continuarão disponíveis para consulta.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setTerminateConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={terminating}
+                onClick={() => void handleTerminateProgram()}
+                className="px-4 py-2 rounded-xl bg-[#E85D4A] text-white text-xs font-semibold hover:bg-[#d24c3a] disabled:opacity-50 cursor-pointer"
+              >
+                {terminating ? t.common.saving : 'Confirmar encerramento'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -8,9 +8,11 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
+  where,
 } from 'firebase/firestore';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
-import type { GlobalSettings, RateHistoryEntry } from '@/src/types';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/farmConfig';
+import type { Cycle, GlobalSettings, RateHistoryEntry } from '@/src/types';
 import { recordAuditLog } from './audit';
 import { auth, db } from './config';
 import { handleFirestoreError, OperationType } from './errors';
@@ -46,6 +48,8 @@ export async function getGlobalSettings(): Promise<GlobalSettings> {
           : DEFAULT_GLOBAL_SETTINGS.defaultCompanyShare,
       bankInstructions: data.bankInstructions || DEFAULT_GLOBAL_SETTINGS.bankInstructions,
       whatsapp: data.whatsapp || DEFAULT_GLOBAL_SETTINGS.whatsapp,
+      programClosed: data.programClosed === true,
+      programClosedAt: data.programClosedAt ?? null,
       updatedAt: data.updatedAt,
     };
   } catch {
@@ -81,6 +85,8 @@ export async function updateGlobalSettings(
       defaultCompanyShare: Math.min(1, Math.max(0, Number(input.defaultCompanyShare) || 0.6)),
       bankInstructions: input.bankInstructions.trim().slice(0, 3000),
       whatsapp: input.whatsapp.trim().slice(0, 30),
+      programClosed: previous.programClosed === true,
+      programClosedAt: previous.programClosedAt ?? null,
       ratesUpdatedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -131,3 +137,96 @@ export async function updateGlobalSettings(
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export interface ProgramTerminationStatus {
+  programClosed: boolean;
+  allCyclesPaid: boolean;
+  openCyclesCount: number;
+  pendingReservationsCount: number;
+  openRecoveryCreditsCount: number;
+  canCloseProgram: boolean;
+}
+
+export async function getProgramTerminationStatus(): Promise<ProgramTerminationStatus> {
+  const [settings, cyclesSnap, pendingResSnap, openCreditsSnap] = await Promise.all([
+    getGlobalSettings(),
+    getDocs(collection(db, 'cycles')),
+    getDocs(
+      query(
+        collection(db, 'reservations'),
+        where('status', 'in', ['aguardando_pagamento', 'comprovante_enviado'])
+      )
+    ),
+    getDocs(query(collection(db, 'recoveryCredits'), where('status', '==', 'aberto'))),
+  ]);
+
+  const cycles = cyclesSnap.docs.map((d) => d.data() as Cycle);
+  const openCyclesCount = cycles.filter((c) => c.status !== 'pago').length;
+  const allCyclesPaid = openCyclesCount === 0;
+  const pendingReservationsCount = pendingResSnap.size;
+  const openRecoveryCreditsCount = openCreditsSnap.size;
+  const canCloseProgram =
+    !settings.programClosed &&
+    allCyclesPaid &&
+    pendingReservationsCount === 0 &&
+    openRecoveryCreditsCount === 0;
+
+  return {
+    programClosed: settings.programClosed === true,
+    allCyclesPaid,
+    openCyclesCount,
+    pendingReservationsCount,
+    openRecoveryCreditsCount,
+    canCloseProgram,
+  };
+}
+
+export async function terminateProgramByAdmin(adminMeta?: {
+  uid?: string;
+  name?: string;
+}): Promise<void> {
+  const status = await getProgramTerminationStatus();
+  if (!status.canCloseProgram) {
+    throw new Error('PROGRAM_CANNOT_CLOSE');
+  }
+
+  const path = `${SETTINGS_COLLECTION}/${GLOBAL_DOC_ID}`;
+  try {
+    const previous = await getGlobalSettings();
+    const docRef = doc(db, SETTINGS_COLLECTION, GLOBAL_DOC_ID);
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      await setDoc(docRef, {
+        ...previous,
+        programClosed: true,
+        programClosedAt: serverTimestamp(),
+        ratesUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(docRef, {
+        programClosed: true,
+        programClosedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const actorUid = adminMeta?.uid || auth.currentUser?.uid || 'admin';
+    const actorName =
+      adminMeta?.name || auth.currentUser?.displayName || auth.currentUser?.email || actorUid;
+
+    await recordAuditLog({
+      action: 'update',
+      entity: 'settings',
+      entityId: GLOBAL_DOC_ID,
+      before: { programClosed: false },
+      after: { programClosed: true },
+      justification: 'Encerramento formal do programa Ykuá Pirá',
+      userId: actorUid,
+      userName: actorName,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+

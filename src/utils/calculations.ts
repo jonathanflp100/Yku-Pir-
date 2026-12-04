@@ -766,3 +766,111 @@ export function buildVisitCalendarLinks(params: {
   };
 }
 
+// ====================================================
+// CORREÇÃO 1: Saldo a recuperar (Prejuízo / Cobertura pela empresa)
+// ====================================================
+
+export const RECOVERY_COMPANY_ONLY_MSG =
+  'Saldo a recuperar só pode ser pago com recursos da empresa (parte da empresa ou Caixa da Empresa).';
+
+export function assertRecoverySourceIsCompanyOnly(source: string) {
+  if (source !== 'parte_empresa_ciclo' && source !== 'caixa_empresa') {
+    throw new Error(RECOVERY_COMPANY_ONLY_MSG);
+  }
+}
+
+export interface InvestorShortfallInput {
+  userId: string;
+  investedUsd: number;
+  receivedUsd: number;
+}
+
+export interface InvestorShortfallResult {
+  userId: string;
+  investedUsd: number;
+  receivedUsd: number;
+  shortfallUsd: number;
+}
+
+export function calculateRecoveryShortfalls(
+  investors: InvestorShortfallInput[]
+): InvestorShortfallResult[] {
+  const results: InvestorShortfallResult[] = [];
+  for (const inv of investors) {
+    const invested = Math.max(0, Number(inv.investedUsd) || 0);
+    const received = Math.max(0, Number(inv.receivedUsd) || 0);
+    const diff = Number((invested - received).toFixed(2));
+    if (diff > 0.005) {
+      results.push({
+        userId: inv.userId,
+        investedUsd: Number(invested.toFixed(2)),
+        receivedUsd: Number(received.toFixed(2)),
+        shortfallUsd: diff,
+      });
+    }
+  }
+  return results;
+}
+
+export interface OpenRecoveryCreditItem {
+  id: string;
+  userId: string;
+  originCycleId: string;
+  originCycleName: string;
+  amountUsd: number;
+  paidUsd: number;
+  createdAtMs?: number;
+}
+
+export interface RecoveryAllocationSuggestion {
+  creditId: string;
+  userId: string;
+  originCycleId: string;
+  originCycleName: string;
+  remainingBeforeUsd: number;
+  applyUsd: number;
+  remainingAfterUsd: number;
+}
+
+export function suggestRecoveryAllocations(
+  availableCompanyUsd: number,
+  openCredits: OpenRecoveryCreditItem[]
+): {
+  allocations: RecoveryAllocationSuggestion[];
+  totalAppliedUsd: number;
+  leftoverCompanyUsd: number;
+} {
+  let remainingBudget = Math.max(0, Number(availableCompanyUsd) || 0);
+  const sorted = [...openCredits].sort(
+    (a, b) => (a.createdAtMs ?? 0) - (b.createdAtMs ?? 0)
+  );
+
+  const allocations: RecoveryAllocationSuggestion[] = [];
+  let totalApplied = 0;
+
+  for (const credit of sorted) {
+    const owed = Number(Math.max(0, credit.amountUsd - credit.paidUsd).toFixed(2));
+    if (owed <= 0 || remainingBudget <= 0) continue;
+    const applyUsd = Number(Math.min(remainingBudget, owed).toFixed(2));
+    if (applyUsd <= 0) continue;
+
+    remainingBudget = Number(Math.max(0, remainingBudget - applyUsd).toFixed(2));
+    totalApplied = Number((totalApplied + applyUsd).toFixed(2));
+    allocations.push({
+      creditId: credit.id,
+      userId: credit.userId,
+      originCycleId: credit.originCycleId,
+      originCycleName: credit.originCycleName,
+      remainingBeforeUsd: owed,
+      applyUsd,
+      remainingAfterUsd: Number(Math.max(0, owed - applyUsd).toFixed(2)),
+    });
+  }
+
+  return {
+    allocations,
+    totalAppliedUsd: totalApplied,
+    leftoverCompanyUsd: Number(Math.max(0, availableCompanyUsd - totalApplied).toFixed(2)),
+  };
+}
+

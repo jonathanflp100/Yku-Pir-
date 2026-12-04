@@ -21,6 +21,7 @@ import {
 import { DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
 import { useI18n } from '@/src/i18n';
 import { getPublicStats } from '@/src/services/firebase/publicData';
+import { getGlobalSettings } from '@/src/services/firebase/settings';
 import { listPublicTanks } from '@/src/services/firebase/tanks';
 import {
   DEFAULT_SITE_CONTENT,
@@ -49,6 +50,7 @@ export function HomePage() {
   const [stats, setStats] = useState<PublicStats>(DEFAULT_PUBLIC_STATS);
   const [siteContent, setSiteContent] = useState<SiteShowcaseContent>(DEFAULT_SITE_CONTENT);
   const [updates, setUpdates] = useState<PublicUpdate[]>([]);
+  const [programClosed, setProgramClosed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +59,8 @@ export function HomePage() {
       listPublicTanks().catch(() => []),
       getSiteContent(),
       listPublicUpdates(),
-    ]).then(([data, tanks, content, pubUpdates]) => {
+      getGlobalSettings(),
+    ]).then(([data, tanks, content, pubUpdates, globalSettings]) => {
       if (!active) return;
       const realActiveCount = tanks.filter((tk) => tk.status === 'ativo').length;
       setStats({
@@ -66,6 +69,7 @@ export function HomePage() {
       });
       setSiteContent(content);
       setUpdates(pubUpdates.slice(0, 3));
+      setProgramClosed(globalSettings.programClosed === true);
     });
     return () => {
       active = false;
@@ -119,14 +123,14 @@ export function HomePage() {
       color: 'text-[#FFF6E6]',
       label: t.home.statsLabels.visitsCompleted,
     },
-  ].filter(Boolean) as Array<{
+  ].filter((m): m is {
     key: string;
     value: number;
     prefix: string;
     suffix: string;
     color: string;
     label: string;
-  }>;
+  } => Boolean(m) && typeof m === 'object' && m.value > 0);
 
   const commitments =
     siteContent.commitments && siteContent.commitments.length > 0
@@ -168,14 +172,22 @@ export function HomePage() {
               {heroSubtitle}
             </p>
 
+            {programClosed && (
+              <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/40 px-4 py-3 text-sm font-semibold text-[#08324A] max-w-xl">
+                {t.phase2.publicTanks.programClosedBanner}
+              </div>
+            )}
+
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-              <Link
-                to="/entrar?modo=cadastro"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#F28C28] text-white font-semibold text-base hover:bg-[#dc7a1a] transition-colors shadow-md whitespace-nowrap"
-              >
-                {t.home.heroPrimaryCta}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              {!programClosed && (
+                <Link
+                  to="/entrar?modo=cadastro"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#F28C28] text-white font-semibold text-base hover:bg-[#dc7a1a] transition-colors shadow-md whitespace-nowrap"
+                >
+                  {t.home.heroPrimaryCta}
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
               <Link
                 to="/visita"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white/12 text-white border border-white/30 font-semibold text-base hover:bg-white/20 backdrop-blur-sm transition-colors whitespace-nowrap"

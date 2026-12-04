@@ -21,11 +21,13 @@ import type {
   FundAllocationItem,
   Tank,
 } from '@/src/types';
+import { MAX_QUOTAS_PER_TANK } from '@/src/data/farmConfig';
 import { INTERNAL_UNIT_BLOCK_MSG } from '@/src/utils/calculations';
 import { recordAuditLog } from './audit';
 import { db } from './config';
 import { handleFirestoreError, OperationType } from './errors';
 import { sendNotificationToUsers } from './notifications';
+import { getGlobalSettings } from './settings';
 import { syncPublicStatsCache } from './showcase';
 
 const CYCLES_COLLECTION = 'cycles';
@@ -104,6 +106,18 @@ export async function saveCycleWithTanks(
     }
 
     const isNew = !cycleId;
+    if (isNew) {
+      const settings = await getGlobalSettings();
+      if (settings.programClosed) {
+        throw new Error('PROGRAM_CLOSED');
+      }
+    }
+    for (const item of tanks) {
+      if (Math.round(Number(item.quotaLimit) || 1) > MAX_QUOTAS_PER_TANK) {
+        throw new Error('QUOTA_LIMIT_MAX_100');
+      }
+    }
+
     const cycleRef = isNew
       ? doc(collection(db, CYCLES_COLLECTION))
       : doc(db, CYCLES_COLLECTION, cycleId);
@@ -258,6 +272,8 @@ export async function saveCycleWithTanks(
     if (
       error instanceof Error &&
       (error.message === INTERNAL_UNIT_BLOCK_MSG ||
+        error.message === 'PROGRAM_CLOSED' ||
+        error.message === 'QUOTA_LIMIT_MAX_100' ||
         error.message.includes('justificativa obrigatória'))
     ) {
       throw error;

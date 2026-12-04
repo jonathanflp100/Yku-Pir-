@@ -25,7 +25,7 @@ import type {
   Tank,
   TermAcceptance,
 } from '@/src/types';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/farmConfig';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useI18n } from '@/src/i18n';
 import { getCycle, listCycleTanks } from '@/src/services/firebase/cycles';
@@ -171,7 +171,9 @@ export function InvestorCycleDetailPage() {
   const clampedQty = maxSelectable > 0 ? Math.min(Math.max(1, quantity), maxSelectable) : 0;
   const totalAmountUsd = clampedQty * cycle.quotaPriceUsd;
   const isApproved = profile?.status === 'aprovado';
+  const programClosed = settings.programClosed === true;
   const canReserve =
+    !programClosed &&
     isApproved &&
     cycle.status === 'captando' &&
     maxSelectable > 0 &&
@@ -196,7 +198,9 @@ export function InvestorCycleDetailPage() {
       });
       navigate(`/investidor/reserva/${reservationId}`);
     } catch (err) {
-      if (err instanceof Error && err.message === 'MAX_QUOTAS_EXCEEDED') {
+      if (err instanceof Error && (err.message === 'PROGRAM_CLOSED' || err.message === 'CYCLE_NOT_CAPTANDO')) {
+        setErrorMsg(t.phase2.publicTanks.programClosedBanner);
+      } else if (err instanceof Error && err.message === 'MAX_QUOTAS_EXCEEDED') {
         setErrorMsg(
           `${t.phase2.adminCycles.maxPerInvestor}: ${cycle.maxQuotasPerInvestor}`
         );
@@ -523,7 +527,14 @@ export function InvestorCycleDetailPage() {
           {t.phase2.investorInvest.buyTitle}
         </h2>
 
-        {!isApproved ? (
+        {programClosed ? (
+          <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/35 p-4 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-[#F28C28] shrink-0 mt-0.5" />
+            <p className="text-sm font-medium text-[#08324A]">
+              {t.phase2.publicTanks.programClosedBanner}
+            </p>
+          </div>
+        ) : !isApproved ? (
           <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/35 p-4 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-[#F28C28] shrink-0 mt-0.5" />
             <p className="text-sm font-medium text-[#08324A]">

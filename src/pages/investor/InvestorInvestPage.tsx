@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, Compass, Layers } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Calendar, Compass, Layers } from 'lucide-react';
 import type { Cycle, CycleTankAllocation, GlobalSettings } from '@/src/types';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/farmConfig';
 import { useI18n } from '@/src/i18n';
 import { listCycles, listCycleTanks } from '@/src/services/firebase/cycles';
 import { getGlobalSettings } from '@/src/services/firebase/settings';
@@ -58,7 +58,16 @@ export function InvestorInvestPage() {
         <p className="text-sm text-[#08324A]/70 mt-1">{t.phase2.investorInvest.subtitle}</p>
       </div>
 
-      {items.length === 0 ? (
+      {settings.programClosed ? (
+        <div className="bg-white rounded-3xl p-10 border border-[#F28C28]/35 shadow-sm text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#FFF6E6] text-[#F28C28] flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <p className="font-display text-lg font-bold text-[#08324A]">
+            {t.phase2.publicTanks.programClosedBanner}
+          </p>
+        </div>
+      ) : items.length === 0 ? (
         <div className="bg-white rounded-3xl p-10 border border-[#0E7C86]/12 shadow-sm text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-[#0E7C86]/10 text-[#0E7C86] flex items-center justify-center mx-auto">
             <Compass className="w-6 h-6" />

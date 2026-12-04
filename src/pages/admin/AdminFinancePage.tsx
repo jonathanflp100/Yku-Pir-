@@ -34,7 +34,7 @@ import type {
   Sale,
   Tank,
 } from '@/src/types';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/farmConfig';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useI18n } from '@/src/i18n';
 import { listCycles, listCycleTanks, updateCycleAllocationRule } from '@/src/services/firebase/cycles';

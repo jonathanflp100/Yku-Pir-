@@ -50,7 +50,7 @@ import { listPayoutItemsForAdmin, listPayoutsForAdmin } from '@/src/services/fir
 import { listUsersForAdmin } from '@/src/services/firebase/users';
 import { listVisitsForAdmin } from '@/src/services/firebase/publicData';
 import { getGlobalSettings } from '@/src/services/firebase/settings';
-import { DEMO_MESSAGE_TEMPLATES } from '@/src/data/phase4Demo';
+import { STARTER_MESSAGE_TEMPLATES } from '@/src/data/farmConfig';
 
 import { CrmContactsTab } from '@/src/components/crm/CrmContactsTab';
 import { CrmContactDetailView } from '@/src/components/crm/CrmContactDetailView';
@@ -142,7 +142,7 @@ export function AdminCrmPage() {
       // Ensure starter PT/ES templates exist if empty
       let resolvedTemplates = tplList;
       if (tplList.length === 0) {
-        for (const tpl of DEMO_MESSAGE_TEMPLATES) {
+        for (const tpl of STARTER_MESSAGE_TEMPLATES) {
           await saveMessageTemplate({
             id: tpl.id,
             name: tpl.name,

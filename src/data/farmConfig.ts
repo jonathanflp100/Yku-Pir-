@@ -1,4 +1,6 @@
-import type { PublicStats, TankExample } from '@/src/types';
+import type { GlobalSettings, MessageTemplate, PublicStats, TankExample } from '@/src/types';
+
+export const MAX_QUOTAS_PER_TANK = 100;
 
 export const FARM_CONFIG = {
   brandName: 'Ykuá Pirá',
@@ -27,10 +29,83 @@ export const FARM_CONFIG = {
 
 export const DEFAULT_PUBLIC_STATS: PublicStats = {
   hectares: 15,
-  activeTanks: 6,
-  kgProduced: 42800,
-  visitsCompleted: 128,
+  activeTanks: 0,
+  kgProduced: 0,
+  visitsCompleted: 0,
 };
+
+export const DEFAULT_GLOBAL_SETTINGS: Omit<GlobalSettings, 'ratesUpdatedAt' | 'updatedAt'> = {
+  defaultQuotaPriceUsd: 200,
+  usdToPyg: 7800,
+  usdToBrl: 5.85,
+  reservationHours: 48,
+  defaultCompanyShare: 0.6,
+  bankInstructions:
+    'Banco Continental (Paraguay) · Cuenta USD Nº 40-189234-0 · Titular: Nexora Acuicultura S.A. · RUC: 80123456-7\nPIX (Brasil / equivalente USD): financeiro@ykuapira.com\nEnvíe el comprobante dentro del plazo de reserva.',
+  whatsapp: '+595 981 000 000',
+  programClosed: false,
+  programClosedAt: null,
+};
+
+export const DEFAULT_CYCLE_TERMS_TEXT = `TERMO DE PARTICIPAÇÃO POR COTAS E CIÊNCIA DE RISCOS — YKUÁ PIRÁ
+
+1. OBJETO: A participação refere-se exclusivamente ao ciclo produtivo específico do(s) tanque(s) selecionado(s), mediante contrato individual após aprovação cadastral.
+2. NATUREZA DO MODELO: Não se trata de oferta pública de valores mobiliários nem de renda fixa. O resultado financeiro depende de variáveis biológicas, climáticas, custo de ração, conversão alimentar e preço de comercialização dos peixes na despesca.
+3. CONTA SEPARADA E TRANSPARÊNCIA: Os aportes do ciclo são controlados de forma isolada, com revisão contábil externa ao encerramento.
+4. RISCOS: Em cenários adversos (mortalidade elevada, eventos climáticos ou queda de preço de mercado), é possível receber valor inferior ao aportado ou perder parte ou todo o capital alocado no ciclo.
+5. PRAZO E LIQUIDEZ: Os recursos são convertidos em alevinos e ração viva; o resgate natural ocorre somente após a despesca e venda da produção.
+6. AUSÊNCIA DE INDICAÇÃO: Não há bônus, comissão ou remuneração por indicação de terceiros.`;
+
+export const STARTER_MESSAGE_TEMPLATES: Array<Omit<MessageTemplate, 'updatedAt'>> = [
+  {
+    id: 'tpl-pt-1',
+    name: '1º Contato · Lead do Site (PT)',
+    language: 'pt',
+    body: 'Olá {nome}! Aqui é da Fazenda Ykuá Pirá (Nexora Acuicultura). Recebemos seu contato e queremos te mostrar como funciona a participação transparente por cotas nos nossos tanques. Posso te enviar o resumo do {ciclo}?',
+  },
+  {
+    id: 'tpl-pt-2',
+    name: 'Pós-Visita à Fazenda (PT)',
+    language: 'pt',
+    body: 'Olá {nome}, foi um prazer receber você na Fazenda Ykuá Pirá em {data}! Como você viu de perto nossos tanques e água da nascente, separamos os detalhes das cotas disponíveis no {ciclo} ({tanque}). Qualquer dúvida estamos à disposição!',
+  },
+  {
+    id: 'tpl-pt-3',
+    name: 'Cadastro Aprovado · Convite às Cotas (PT)',
+    language: 'pt',
+    body: 'Parabéns {nome}! Seu cadastro na plataforma Ykuá Pirá foi aprovado. Você já pode acessar a área do investidor e reservar cotas no {ciclo} a partir de {valor}.',
+  },
+  {
+    id: 'tpl-pt-4',
+    name: 'Aviso de Pagamento / Repasse (PT)',
+    language: 'pt',
+    body: 'Olá {nome}, confirmamos um novo repasse de {valor} referente ao {ciclo} ({tanque}) em {data}. O comprovante já está disponível no seu Extrato dentro da plataforma!',
+  },
+  {
+    id: 'tpl-es-1',
+    name: '1er Contacto · Lead de la Web (ES)',
+    language: 'es',
+    body: '¡Hola {nome}! Te escribimos de Hacienda Ykuá Pirá (Nexora Acuicultura). Recibimos tu consulta y nos encantaría explicarte cómo funciona la participación por cuotas en el {ciclo}. ¿Te comparto el resumen?',
+  },
+  {
+    id: 'tpl-es-2',
+    name: 'Recordatorio de Reserva Pendiente (ES)',
+    language: 'es',
+    body: 'Hola {nome}, te recordamos que tu reserva en {ciclo} ({tanque}) por {valor} vence el {data}. Podés subir el comprobante directamente en tu área de inversor para confirmar tus cuotas.',
+  },
+  {
+    id: 'tpl-es-3',
+    name: 'Nueva Biometría Disponible (ES)',
+    language: 'es',
+    body: '¡Hola {nome}! Ya publicamos la nueva biometría del {tanque} en el {ciclo} con fecha {data}. Ingresá a tu panel para ver fotos y evolución de peso.',
+  },
+  {
+    id: 'tpl-es-4',
+    name: 'Pedido Comercial Confirmado · Compradores (ES)',
+    language: 'es',
+    body: 'Hola {nome}, confirmamos tu pedido del {tanque} ({ciclo}) por un total de {valor}, programado para entrega el {data}. ¡Gracias por elegir pescado fresco de agua de naciente!',
+  },
+];
 
 export const EXAMPLE_TANKS: TankExample[] = [
   {

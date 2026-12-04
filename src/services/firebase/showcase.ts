@@ -241,9 +241,9 @@ export async function syncPublicStatsCache(): Promise<void> {
       doc(db, PUBLIC_STATS_COL, 'farm'),
       {
         hectares: current.hectares || 15,
-        activeTanks: activePublicTanks || current.activeTanks || 0,
+        activeTanks: activePublicTanks,
         kgProduced: Math.max(kgSoldInCycles, current.kgProduced || 0),
-        visitsCompleted: Math.max(completedVisits, 126 + completedVisits),
+        visitsCompleted: completedVisits,
         concludedCycles,
         hiddenMetrics: current.hiddenMetrics || {},
         updatedAt: serverTimestamp(),

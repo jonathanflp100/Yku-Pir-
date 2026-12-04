@@ -9,15 +9,18 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  AlertTriangle,
+  Wallet,
 } from 'lucide-react';
-import type { Cycle, GlobalSettings, Holding, Reservation, Tank } from '@/src/types';
-import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/phase2Demo';
+import type { Cycle, GlobalSettings, Holding, RecoveryCredit, Reservation, Tank } from '@/src/types';
+import { DEFAULT_GLOBAL_SETTINGS } from '@/src/data/farmConfig';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useI18n } from '@/src/i18n';
 import { listMyHoldings, listMyReservations } from '@/src/services/firebase/quotas';
 import { listCycles } from '@/src/services/firebase/cycles';
 import { listPublicTanks } from '@/src/services/firebase/tanks';
 import { getGlobalSettings } from '@/src/services/firebase/settings';
+import { listMyRecoveryCredits } from '@/src/services/firebase/recovery';
 import { ImageWithFallback } from '@/src/components/ImageWithFallback';
 
 function formatUsd(val: number) {
@@ -32,6 +35,7 @@ export function InvestorHomePage() {
   const [cyclesMap, setCyclesMap] = useState<Record<string, Cycle>>({});
   const [tanksMap, setTanksMap] = useState<Record<string, Tank>>({});
   const [settings, setSettings] = useState<GlobalSettings>(DEFAULT_GLOBAL_SETTINGS);
+  const [recoveryCredits, setRecoveryCredits] = useState<RecoveryCredit[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -43,14 +47,16 @@ export function InvestorHomePage() {
       listCycles(),
       listPublicTanks(),
       getGlobalSettings(),
+      listMyRecoveryCredits(user.uid).catch(() => []),
     ])
-      .then(([h, r, cList, tList, g]) => {
+      .then(([h, r, cList, tList, g, rcList]) => {
         if (!active) return;
         setHoldings(h);
         setReservations(r);
         setCyclesMap(Object.fromEntries(cList.filter((c) => c.id).map((c) => [c.id!, c])));
         setTanksMap(Object.fromEntries(tList.filter((tk) => tk.id).map((tk) => [tk.id!, tk])));
         setSettings(g);
+        setRecoveryCredits(rcList);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -85,6 +91,13 @@ export function InvestorHomePage() {
   );
   const hasConfirmedRes = reservations.some((r) => r.status === 'confirmada');
 
+  const openRecoveryBalanceUsd = Number(
+    recoveryCredits
+      .filter((rc) => rc.status === 'aberto')
+      .reduce((acc, rc) => acc + Math.max(0, rc.amountUsd - rc.paidUsd), 0)
+      .toFixed(2)
+  );
+
   if (loading) {
     return (
       <div className="bg-white rounded-3xl p-8 border border-[#0E7C86]/12 text-sm text-[#08324A]/65">
@@ -102,14 +115,49 @@ export function InvestorHomePage() {
           </h1>
           <p className="text-sm text-[#08324A]/70 mt-1">{t.common.slogan}</p>
         </div>
-        <Link
-          to="/investidor/onde-investir"
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] text-white text-sm font-semibold hover:bg-[#dc7a1a] transition-colors shrink-0"
-        >
-          <Compass className="w-4 h-4" />
-          {t.phase2.investorHome.exploreOpportunities}
-        </Link>
+        {!settings.programClosed && (
+          <Link
+            to="/investidor/onde-investir"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] text-white text-sm font-semibold hover:bg-[#dc7a1a] transition-colors shrink-0"
+          >
+            <Compass className="w-4 h-4" />
+            {t.phase2.investorHome.exploreOpportunities}
+          </Link>
+        )}
       </div>
+
+      {settings.programClosed && (
+        <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/40 p-4 flex items-center gap-3 text-sm font-semibold text-[#08324A]">
+          <AlertTriangle className="w-5 h-5 text-[#F28C28] shrink-0" />
+          <span>{t.phase2.publicTanks.programClosedBanner}</span>
+        </div>
+      )}
+
+      {openRecoveryBalanceUsd > 0 && (
+        <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/35 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Wallet className="w-5 h-5 text-[#F28C28] shrink-0 mt-0.5" />
+            <div className="text-sm text-[#08324A]">
+              <p className="font-semibold">{t.phase2.investorHome.recoveryCreditTitle}</p>
+              <p className="text-xs text-[#08324A]/80 mt-0.5">
+                {t.phase2.investorHome.recoveryCreditText.replace(
+                  '{amount}',
+                  openRecoveryBalanceUsd.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                )}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/investidor/extrato"
+            className="text-xs font-semibold text-[#0E7C86] hover:underline shrink-0"
+          >
+            {t.investor.nav.statement} →
+          </Link>
+        </div>
+      )}
 
       {/* Pending payment reservations alert */}
       {pendingPaymentRes.map((res) => (
@@ -220,13 +268,15 @@ export function InvestorHomePage() {
           <p className="font-display text-lg font-bold text-[#08324A]">
             {t.phase2.investorHome.noHoldingsYet}
           </p>
-          <Link
-            to="/investidor/onde-investir"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#08324A] text-white text-sm font-semibold hover:bg-[#0E7C86] transition-colors"
-          >
-            {t.phase2.investorHome.exploreOpportunities}
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          {!settings.programClosed && (
+            <Link
+              to="/investidor/onde-investir"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#08324A] text-white text-sm font-semibold hover:bg-[#0E7C86] transition-colors"
+            >
+              {t.phase2.investorHome.exploreOpportunities}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-3xl p-6 border border-[#0E7C86]/12 shadow-sm space-y-4">

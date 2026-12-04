@@ -7,6 +7,8 @@ import {
   Lock,
   Plus,
   Upload,
+  Wallet,
+  X,
 } from 'lucide-react';
 import type {
   Cycle,
@@ -17,6 +19,7 @@ import type {
   Holding,
   Payout,
   PayoutItem,
+  RecoveryCredit,
   Sale,
   Tank,
   UserProfile,
@@ -39,12 +42,14 @@ import {
   listPayoutsForAdmin,
   markPayoutItemPaid,
 } from '@/src/services/firebase/payouts';
+import { listOpenRecoveryCreditsForAdmin } from '@/src/services/firebase/recovery';
 import { listCycleAdvancesForAdmin } from '@/src/services/firebase/units';
 import {
   buildCycleFinancialBreakdown,
   buildProportionalPayoutDistribution,
   calculateAvailableForPartialPayout,
   calculateRealizedCycleOutcome,
+  suggestRecoveryAllocations,
 } from '@/src/utils/calculations';
 import { exportCycleClosingPdf } from '@/src/utils/pdfExport';
 
@@ -66,6 +71,9 @@ export function AdminPayoutsPage() {
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [cycleAdvances, setCycleAdvances] = useState<CycleAdvance[]>([]);
   const [payoutItemsMap, setPayoutItemsMap] = useState<Record<string, PayoutItem[]>>({});
+  const [openRecoveryCredits, setOpenRecoveryCredits] = useState<RecoveryCredit[]>([]);
+  const [recoveryOverrideUsd, setRecoveryOverrideUsd] = useState<Record<string, number>>({});
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
 
   const [minReservePct, setMinReservePct] = useState(5);
   const [payoutAmountUsd, setPayoutAmountUsd] = useState(0);
@@ -104,7 +112,7 @@ export function AdminPayoutsPage() {
     if (!cycleId) return;
     setErrorMsg(null);
     try {
-      const [cycleList, allocList, holdList, expList, saleList, payoutList, advList] =
+      const [cycleList, allocList, holdList, expList, saleList, payoutList, advList, recCredits] =
         await Promise.all([
           listCycles(),
           listCycleTanks(cycleId),
@@ -113,6 +121,7 @@ export function AdminPayoutsPage() {
           listSalesForAdmin(cycleId),
           listPayoutsForAdmin(cycleId),
           listCycleAdvancesForAdmin(cycleId),
+          listOpenRecoveryCreditsForAdmin().catch(() => [] as RecoveryCredit[]),
         ]);
       setCycles(cycleList);
       setAllocations(allocList);
@@ -121,6 +130,8 @@ export function AdminPayoutsPage() {
       setSales(saleList);
       setPayouts(payoutList);
       setCycleAdvances(advList);
+      setOpenRecoveryCredits(recCredits);
+      setRecoveryOverrideUsd({});
 
       const itemsEntries = await Promise.all(
         payoutList
@@ -352,6 +363,59 @@ export function AdminPayoutsPage() {
     Number((realizedOutcome.investorsTotalUsd - partialPaidTotal).toFixed(2))
   );
 
+  const suggestedRecovery = useMemo(
+    () =>
+      suggestRecoveryAllocations(
+        realizedOutcome.companyTotalUsd,
+        openRecoveryCredits
+          .filter((c) => Boolean(c.id))
+          .map((c) => ({
+            id: c.id!,
+            userId: c.userId,
+            originCycleId: c.originCycleId,
+            originCycleName: c.originCycleName,
+            amountUsd: c.amountUsd,
+            paidUsd: c.paidUsd,
+            createdAtMs: c.createdAt?.toMillis?.() ?? 0,
+          }))
+      ),
+    [realizedOutcome.companyTotalUsd, openRecoveryCredits]
+  );
+
+  const effectiveRecoveryAllocations = useMemo(() => {
+    const suggestedMap = new Map(suggestedRecovery.allocations.map((a) => [a.creditId, a.applyUsd]));
+    let budgetLeft = Math.max(0, realizedOutcome.companyTotalUsd);
+    return openRecoveryCredits
+      .filter((c) => Boolean(c.id))
+      .map((c) => {
+        const creditId = c.id!;
+        const owed = Number(Math.max(0, c.amountUsd - c.paidUsd).toFixed(2));
+        const requested =
+          recoveryOverrideUsd[creditId] !== undefined
+            ? Math.max(0, Number(recoveryOverrideUsd[creditId]) || 0)
+            : suggestedMap.get(creditId) ?? 0;
+        const applyUsd = Number(Math.min(owed, requested, budgetLeft).toFixed(2));
+        budgetLeft = Number(Math.max(0, budgetLeft - applyUsd).toFixed(2));
+        return {
+          credit: c,
+          owedUsd: owed,
+          applyUsd,
+        };
+      });
+  }, [openRecoveryCredits, recoveryOverrideUsd, suggestedRecovery, realizedOutcome.companyTotalUsd]);
+
+  const totalAllocatedToRecoveryUsd = useMemo(
+    () =>
+      Number(
+        effectiveRecoveryAllocations.reduce((sum, item) => sum + item.applyUsd, 0).toFixed(2)
+      ),
+    [effectiveRecoveryAllocations]
+  );
+
+  const companyLeftoverToLedgerUsd = Number(
+    Math.max(0, realizedOutcome.companyTotalUsd - totalAllocatedToRecoveryUsd).toFixed(2)
+  );
+
   const handleCloseCycle = async () => {
     if (!firebaseUser || !selectedCycle || isCycleClosedOrPaid) return;
     setBusy(true);
@@ -379,6 +443,30 @@ export function AdminPayoutsPage() {
         allInvestorsInput
       );
 
+      // Compute total realized payout per investor (existing partials + final closing item)
+      const receivedByUser: Record<string, number> = {};
+      for (const items of Object.values(payoutItemsMap)) {
+        for (const it of items) {
+          receivedByUser[it.userId] = (receivedByUser[it.userId] || 0) + (it.amountUsd || 0);
+        }
+      }
+      for (const fi of finalItems) {
+        receivedByUser[fi.userId] = (receivedByUser[fi.userId] || 0) + (fi.amountUsd || 0);
+      }
+
+      const investorOutcomes = Object.entries(byUserAll).map(([userId, val]) => ({
+        userId,
+        investedUsd: val.investedUsd,
+        receivedUsd: Number((receivedByUser[userId] || 0).toFixed(2)),
+      }));
+
+      const recoveryAllocations = effectiveRecoveryAllocations
+        .filter((item) => item.applyUsd > 0 && item.credit.id)
+        .map((item) => ({
+          creditId: item.credit.id!,
+          applyUsd: item.applyUsd,
+        }));
+
       const returnPct = Number((realizedOutcome.returnRatio * 100).toFixed(2));
 
       await closeCycleByAdmin({
@@ -401,7 +489,10 @@ export function AdminPayoutsPage() {
         finalItems,
         closedBy: firebaseUser.uid,
         date: payoutDate,
+        investorOutcomes,
+        recoveryAllocations,
       });
+      setCloseConfirmOpen(false);
       await loadCyclePayoutData(selectedCycle.id!);
     } catch {
       setErrorMsg(t.common.genericError);
@@ -702,7 +793,11 @@ export function AdminPayoutsPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={handleCloseCycle}
+                  onClick={() =>
+                    openRecoveryCredits.length > 0 && realizedOutcome.companyTotalUsd > 0
+                      ? setCloseConfirmOpen(true)
+                      : void handleCloseCycle()
+                  }
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] disabled:opacity-50 cursor-pointer"
                 >
                   <Lock className="w-4 h-4" />
@@ -745,12 +840,120 @@ export function AdminPayoutsPage() {
             </div>
           </div>
 
+          {!isCycleClosedOrPaid &&
+            openRecoveryCredits.length > 0 &&
+            realizedOutcome.companyTotalUsd > 0 && (
+              <div className="rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/35 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[#08324A]">
+                    <Wallet className="w-4 h-4 text-[#F28C28] shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold">
+                      Prioridade: Recuperação de Ciclos Anteriores (parte da empresa)
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-[#08324A] tabular-nums">
+                    Parte da empresa disponível: US$ {realizedOutcome.companyTotalUsd.toFixed(2)}
+                  </span>
+                </div>
+                <p className="text-xs text-[#08324A]/75 leading-relaxed">
+                  A parte dos cotistas deste ciclo nunca é reduzida. A empresa pode destinar sua
+                  própria parcela (do mais antigo para o mais novo) para abater saldos a recuperar
+                  antes de enviar o excedente ao Caixa da Empresa.
+                </p>
+
+                <div className="space-y-2">
+                  {effectiveRecoveryAllocations.map(({ credit, owedUsd, applyUsd }) => (
+                    <div
+                      key={credit.id}
+                      className="bg-white rounded-xl p-3 border border-[#F28C28]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-[#08324A]">
+                          {usersMap[credit.userId]?.fullName || credit.userId}
+                        </p>
+                        <p className="text-[#08324A]/65 tabular-nums">
+                          {credit.originCycleName} · Saldo em aberto: US$ {owedUsd.toFixed(2)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label className="text-[11px] text-[#08324A]/70">Aplicar (US$)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={Math.min(owedUsd, realizedOutcome.companyTotalUsd)}
+                          step="0.01"
+                          value={applyUsd}
+                          onChange={(e) => {
+                            if (!credit.id) return;
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            setRecoveryOverrideUsd((prev) => ({ ...prev, [credit.id!]: val }));
+                          }}
+                          className="w-28 px-2.5 py-1.5 rounded-lg border border-[#0E7C86]/25 text-xs text-right tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-semibold text-[#08324A] tabular-nums">
+                  <span>
+                    Aplicado em recuperação: US$ {totalAllocatedToRecoveryUsd.toFixed(2)}
+                  </span>
+                  <span>
+                    Saldo restante para Caixa da Empresa: US$ {companyLeftoverToLedgerUsd.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            )}
+
           {selectedCycle.status === 'pago' && (
             <div className="rounded-2xl bg-[#2BB673]/10 border border-[#2BB673]/25 p-3.5 flex items-center gap-2 text-xs font-semibold text-[#2BB673]">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{t.phase3.adminPayouts.cyclePaidDone}</span>
             </div>
           )}
+        </div>
+      )}
+
+      {closeConfirmOpen && selectedCycle && (
+        <div className="fixed inset-0 z-50 bg-[#08324A]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#08324A]">
+                Confirmar fechamento e recuperação
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCloseConfirmOpen(false)}
+                className="p-1.5 rounded-lg text-[#08324A]/60 hover:bg-[#F5FAFA] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#08324A]/75 leading-relaxed">
+              Ao fechar <strong>{selectedCycle.name}</strong>, serão destinados{' '}
+              <strong>US$ {totalAllocatedToRecoveryUsd.toFixed(2)}</strong> da parte da empresa para
+              abater saldos a recuperar de ciclos anteriores e{' '}
+              <strong>US$ {companyLeftoverToLedgerUsd.toFixed(2)}</strong> para o Caixa da Empresa.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setCloseConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleCloseCycle()}
+                className="px-4 py-2 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] disabled:opacity-50 cursor-pointer"
+              >
+                Confirmar fechamento
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

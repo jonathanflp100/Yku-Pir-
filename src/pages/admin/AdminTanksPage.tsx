@@ -35,6 +35,7 @@ export function AdminTanksPage() {
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [statusFilter, setStatusFilter] = useState<'all' | TankStatus>('all');
   const [seeding, setSeeding] = useState(false);
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -236,7 +237,7 @@ export function AdminTanksPage() {
           <button
             type="button"
             disabled={seeding}
-            onClick={handleSeed}
+            onClick={() => setSeedConfirmOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] disabled:opacity-50 shrink-0 cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
@@ -679,6 +680,48 @@ export function AdminTanksPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Seed Demo Data Confirmation Modal (Dev / Test Only) */}
+      {seedConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-[#08324A]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#08324A]">
+                Apenas para testes / dev
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSeedConfirmOpen(false)}
+                className="p-1.5 rounded-lg text-[#08324A]/60 hover:bg-[#F5FAFA] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-[#08324A]/80 leading-relaxed">
+              Esta ação grava tanques e ciclos fictícios de demonstração no Firestore e deve ser usada apenas em ambiente de desenvolvimento ou testes. Deseja continuar?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSeedConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#08324A]/20 text-xs font-semibold text-[#08324A] cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={async () => {
+                  setSeedConfirmOpen(false);
+                  await handleSeed();
+                }}
+                className="px-4 py-2 rounded-xl bg-[#F28C28] text-white text-xs font-semibold hover:bg-[#dc7a1a] disabled:opacity-50 cursor-pointer"
+              >
+                {t.common.confirm}
+              </button>
+            </div>
           </div>
         </div>
       )}

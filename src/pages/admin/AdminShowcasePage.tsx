@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Check, Eye, EyeOff, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { ImageWithFallback } from '@/src/components/ImageWithFallback';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
 import { useI18n } from '@/src/i18n';
 import { getPublicStats } from '@/src/services/firebase/publicData';
+import { listPublicTanks } from '@/src/services/firebase/tanks';
 import {
   createPublicUpdate,
   DEFAULT_SITE_CONTENT,
@@ -15,7 +16,7 @@ import {
   saveSiteContent,
   uploadShowcaseMedia,
 } from '@/src/services/firebase/showcase';
-import type { PublicStats, PublicUpdate, SiteShowcaseContent } from '@/src/types';
+import type { PublicStats, PublicUpdate, SiteShowcaseContent, Tank } from '@/src/types';
 
 export function AdminShowcasePage() {
   const { firebaseUser } = useAuth();
@@ -24,6 +25,7 @@ export function AdminShowcasePage() {
   const [content, setContent] = useState<SiteShowcaseContent>(DEFAULT_SITE_CONTENT);
   const [stats, setStats] = useState<PublicStats>(DEFAULT_PUBLIC_STATS);
   const [updates, setUpdates] = useState<PublicUpdate[]>([]);
+  const [publicTanks, setPublicTanks] = useState<Tank[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,14 +43,16 @@ export function AdminShowcasePage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [sc, st, up] = await Promise.all([
+      const [sc, st, up, tk] = await Promise.all([
         getSiteContent(),
         getPublicStats(),
         listPublicUpdates(),
+        listPublicTanks().catch(() => []),
       ]);
       setContent(sc);
       setStats(st);
       setUpdates(up);
+      setPublicTanks(tk);
     } catch {
       setErrorMsg(t.common.genericError);
     } finally {
@@ -148,6 +152,12 @@ export function AdminShowcasePage() {
     return <div className="h-64 bg-white rounded-3xl border border-[#0E7C86]/10 animate-pulse" />;
   }
 
+  const hasPlaceholderAssetImages =
+    content.heroImageUrl.startsWith('/src/assets/images/') ||
+    content.springImageUrl.startsWith('/src/assets/images/') ||
+    content.aeratorsImageUrl.startsWith('/src/assets/images/') ||
+    publicTanks.some((tk) => tk.coverUrl?.startsWith('/src/assets/images/'));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -158,6 +168,15 @@ export function AdminShowcasePage() {
           <p className="text-sm text-[#08324A]/70 mt-1">{t.phase5.showcase.subtitle}</p>
         </div>
       </div>
+
+      {hasPlaceholderAssetImages && (
+        <div className="p-4 rounded-2xl bg-[#FFF6E6] border border-[#F28C28]/40 text-xs sm:text-sm text-[#08324A] font-semibold flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-[#F28C28] shrink-0 mt-0.5" />
+          <span>
+            Aviso: há imagens da vitrine ou de tanques apontando para /src/assets/images/ — troque pelas fotos reais da fazenda antes de divulgar.
+          </span>
+        </div>
+      )}
 
       {notice && (
         <div className="p-3.5 rounded-xl bg-[#2BB673]/10 border border-[#2BB673]/25 text-sm text-[#2BB673] font-medium flex items-center gap-2">

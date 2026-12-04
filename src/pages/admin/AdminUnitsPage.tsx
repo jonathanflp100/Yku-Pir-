@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react';
 import { BiometricsPanel } from '@/src/components/production/BiometricsPanel';
@@ -36,6 +37,10 @@ import { useI18n } from '@/src/i18n';
 import { listCycles } from '@/src/services/firebase/cycles';
 import { listExpenseCategories } from '@/src/services/firebase/finance';
 import { listBiometricsForAdmin } from '@/src/services/firebase/production';
+import {
+  listOpenRecoveryCreditsForAdmin,
+  payRecoveryCreditsFromCompanyLedger,
+} from '@/src/services/firebase/recovery';
 import { getGlobalSettings } from '@/src/services/firebase/settings';
 import { listTanks } from '@/src/services/firebase/tanks';
 import {
@@ -75,6 +80,7 @@ import type {
   LedgerEntryType,
   LedgerOrigin,
   OperatorExpense,
+  RecoveryCredit,
   Tank,
   UnitKind,
   UnitVisibility,
@@ -84,6 +90,7 @@ import {
   calculateEggMetrics,
   formatCurrencyUsd,
   INTERNAL_UNIT_BLOCK_MSG,
+  suggestRecoveryAllocations,
 } from '@/src/utils/calculations';
 
 type UnitsTab = 'units' | 'granja' | 'engorda' | 'ledger' | 'opExpenses';
@@ -165,6 +172,10 @@ export function AdminUnitsPage() {
   const [advAmountUsd, setAdvAmountUsd] = useState(0);
   const [advDesc, setAdvDesc] = useState('');
 
+  const [openRecoveryCredits, setOpenRecoveryCredits] = useState<RecoveryCredit[]>([]);
+  const [recoveryPayUsd, setRecoveryPayUsd] = useState<Record<string, number>>({});
+  const [recoveryPayDate, setRecoveryPayDate] = useState(() => new Date().toISOString().slice(0, 10));
+
   // Tab 5: Operator Expenses Queue
   const [opFilter, setOpFilter] = useState<'pendente' | 'all'>('pendente');
   const [approvalTargets, setApprovalTargets] = useState<
@@ -186,7 +197,7 @@ export function AdminUnitsPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [u, hh, eg, bt, lg, op, tks, cy, cats, st] = await Promise.all([
+      const [u, hh, eg, bt, lg, op, tks, cy, cats, st, recCredits] = await Promise.all([
         listUnits(),
         listHenHouses(),
         listEggProduction(),
@@ -197,6 +208,7 @@ export function AdminUnitsPage() {
         listCycles(),
         listExpenseCategories(),
         getGlobalSettings(),
+        listOpenRecoveryCreditsForAdmin().catch(() => [] as RecoveryCredit[]),
       ]);
       setUnits(u);
       setHenHouses(hh);
@@ -208,6 +220,28 @@ export function AdminUnitsPage() {
       setCycles(cy);
       setCategories(cats);
       setSettings(st);
+      setOpenRecoveryCredits(recCredits);
+
+      const lgSummary = calculateCompanyLedgerSummary(lg);
+      const suggested = suggestRecoveryAllocations(
+        lgSummary.balanceUsd,
+        recCredits
+          .filter((c) => Boolean(c.id))
+          .map((c) => ({
+            id: c.id!,
+            userId: c.userId,
+            originCycleId: c.originCycleId,
+            originCycleName: c.originCycleName,
+            amountUsd: c.amountUsd,
+            paidUsd: c.paidUsd,
+            createdAtMs: c.createdAt?.toMillis?.() ?? 0,
+          }))
+      );
+      const nextPayMap: Record<string, number> = {};
+      for (const s of suggested.allocations) {
+        nextPayMap[s.creditId] = s.applyUsd;
+      }
+      setRecoveryPayUsd(nextPayMap);
 
       if (!eggHenHouseId && hh[0]?.id) setEggHenHouseId(hh[0].id);
       const internalTanks = tks.filter((tk) => tk.visibility === 'interna');
@@ -509,6 +543,39 @@ export function AdminUnitsPage() {
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.common.genericError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePayRecoveryFromLedger = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    const allocations = openRecoveryCredits
+      .filter((c) => Boolean(c.id))
+      .map((c) => ({
+        creditId: c.id!,
+        applyUsd: Math.max(0, Number(recoveryPayUsd[c.id!] ?? 0)),
+      }))
+      .filter((a) => a.applyUsd > 0);
+    if (allocations.length === 0) return;
+
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const paid = await payRecoveryCreditsFromCompanyLedger({
+        allocations,
+        date: recoveryPayDate,
+        createdBy: firebaseUser.uid,
+      });
+      notifyOk(`Pagamento de US$ ${paid.toFixed(2)} em saldos a recuperar registrado no Caixa.`);
+      await loadAll();
+    } catch (err) {
+      if (err instanceof Error && err.message === 'INSUFFICIENT_COMPANY_BALANCE') {
+        setErrorMsg('Saldo insuficiente no Caixa da Empresa para este pagamento.');
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : t.common.genericError);
+      }
     } finally {
       setBusy(false);
     }
@@ -1604,6 +1671,82 @@ export function AdminUnitsPage() {
               </button>
             </form>
           </div>
+
+          {openRecoveryCredits.length > 0 && (
+            <form
+              onSubmit={handlePayRecoveryFromLedger}
+              className="bg-[#FFF6E6] rounded-3xl p-5 sm:p-6 border border-[#F28C28]/35 shadow-sm space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Wallet className="w-5 h-5 text-[#F28C28]" />
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#08324A]">
+                      Pagar saldo a recuperar (Caixa da Empresa)
+                    </h2>
+                    <p className="text-xs text-[#08324A]/75">
+                      Ordem do mais antigo para o mais novo. Saldo disponível:{' '}
+                      <strong>{formatCurrencyUsd(ledgerSummary.balanceUsd)}</strong>
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="date"
+                  required
+                  value={recoveryPayDate}
+                  onChange={(e) => setRecoveryPayDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-[#0E7C86]/25 text-xs bg-white tabular-nums"
+                />
+              </div>
+
+              <div className="space-y-2">
+                {openRecoveryCredits.map((credit) => {
+                  const owed = Number(Math.max(0, credit.amountUsd - credit.paidUsd).toFixed(2));
+                  const val = credit.id ? recoveryPayUsd[credit.id] ?? 0 : 0;
+                  return (
+                    <div
+                      key={credit.id}
+                      className="bg-white rounded-2xl p-3.5 border border-[#F28C28]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-[#08324A]">
+                          {credit.originCycleName} · Investidor {credit.userId}
+                        </p>
+                        <p className="text-[#08324A]/65 tabular-nums">
+                          Saldo em aberto: US$ {owed.toFixed(2)} (total US$ {credit.amountUsd.toFixed(2)} · já pago US$ {credit.paidUsd.toFixed(2)})
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label className="text-[11px] text-[#08324A]/70">Pagar (US$)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={owed}
+                          step="0.01"
+                          value={val}
+                          onChange={(e) => {
+                            if (!credit.id) return;
+                            const nextVal = Math.max(0, Math.min(owed, Number(e.target.value) || 0));
+                            setRecoveryPayUsd((prev) => ({ ...prev, [credit.id!]: nextVal }));
+                          }}
+                          className="w-28 px-2.5 py-1.5 rounded-lg border border-[#0E7C86]/25 text-xs text-right tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy || ledgerSummary.balanceUsd <= 0}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] disabled:opacity-45 cursor-pointer"
+              >
+                <Wallet className="w-4 h-4" />
+                Pagar com Caixa da Empresa
+              </button>
+            </form>
+          )}
 
           {/* Ledger Table */}
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#0E7C86]/12 shadow-sm space-y-4">

@@ -485,6 +485,9 @@ export const es: TranslationDictionary = {
       reservedLabel: 'reservadas',
       soldOutLabel: 'Agotado',
       participateCta: 'Ver ciclo y participar',
+      emptyTitle: 'Próximamente: los estanques serán publicados aquí',
+      emptyCta: 'Agendar visita',
+      programClosedBanner: 'Captación cerrada — el programa Ykuá Pirá no acepta nuevas reservas.',
     },
     adminNav: {
       reservations: 'Reservas',
@@ -536,6 +539,7 @@ export const es: TranslationDictionary = {
       maxPerInvestor: 'Máximo de cuotas por inversor',
       selectActiveTanks: 'Selecciona los estanques activos y define límite y kg esperado:',
       quotaLimit: 'Límite de cuotas',
+      maxQuotasTankHint: 'Máximo de 100 cuotas por estanque',
       expectedKg: 'Kg esperado',
       totalCycleQuotas: 'Total de cuotas del ciclo',
       maxCapUsd: 'Captación máxima',
@@ -572,6 +576,7 @@ export const es: TranslationDictionary = {
       rejectReason: 'Motivo del rechazo',
       expiresAt: 'Vence en',
       notifyWhatsApp: 'Avisar WhatsApp',
+      quotaLimitExceededError: 'Confirmar esta reserva superaría el límite de cuotas del estanque.',
     },
     adminSettings: {
       title: 'Configuración Global',
@@ -593,6 +598,8 @@ export const es: TranslationDictionary = {
       noHoldingsYet: 'Aún no tienes cuotas confirmadas.',
       exploreOpportunities: 'Ver ciclos en captación',
       confirmedAlert: '¡Tienes reservas confirmadas! Revisa tus cuotas en Mis inversiones.',
+      recoveryCreditTitle: 'Saldo a recuperar',
+      recoveryCreditText: 'Saldo a recuperar: US$ {amount} — la empresa usa su parte en los próximos ciclos para cubrir este monto',
     },
     investorInvest: {
       title: 'Dónde invertir',
@@ -1163,6 +1170,7 @@ export const es: TranslationDictionary = {
         venda_unidade_interna: 'Venta de unidad interna',
         gasto_unidade_interna: 'Gasto de unidad interna',
         aporte_empresa_ao_ciclo: 'Aporte de la empresa al ciclo',
+        recuperacao_credito: 'Pago de saldo a recuperar',
         outro: 'Otro',
       },
       monthlyLedgerChart: 'Ingresos vs Egresos mensuales (Caja de la Empresa)',

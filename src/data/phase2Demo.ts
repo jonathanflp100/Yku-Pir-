@@ -1,30 +1,15 @@
 import type {
   Cycle,
   CycleTankAllocation,
-  GlobalSettings,
   Tank,
 } from '@/src/types';
+import {
+  DEFAULT_CYCLE_TERMS_TEXT,
+  DEFAULT_GLOBAL_SETTINGS,
+} from '@/src/data/farmConfig';
 import { calculateTankArea } from '@/src/utils/calculations';
 
-export const DEFAULT_GLOBAL_SETTINGS: Omit<GlobalSettings, 'ratesUpdatedAt' | 'updatedAt'> = {
-  defaultQuotaPriceUsd: 200,
-  usdToPyg: 7800,
-  usdToBrl: 5.85,
-  reservationHours: 48,
-  defaultCompanyShare: 0.6,
-  bankInstructions:
-    'Banco Continental (Paraguay) · Cuenta USD Nº 40-189234-0 · Titular: Nexora Acuicultura S.A. · RUC: 80123456-7\nPIX (Brasil / equivalente USD): financeiro@ykuapira.com\nEnvíe el comprobante dentro del plazo de reserva.',
-  whatsapp: '+595 981 000 000',
-};
-
-export const DEFAULT_CYCLE_TERMS_TEXT = `TERMO DE PARTICIPAÇÃO POR COTAS E CIÊNCIA DE RISCOS — YKUÁ PIRÁ
-
-1. OBJETO: A participação refere-se exclusivamente ao ciclo produtivo específico do(s) tanque(s) selecionado(s), mediante contrato individual após aprovação cadastral.
-2. NATUREZA DO MODELO: Não se trata de oferta pública de valores mobiliários nem de renda fixa. O resultado financeiro depende de variáveis biológicas, climáticas, custo de ração, conversão alimentar e preço de comercialização dos peixes na despesca.
-3. CONTA SEPARADA E TRANSPARÊNCIA: Os aportes do ciclo são controlados de forma isolada, com revisão contábil externa ao encerramento.
-4. RISCOS: Em cenários adversos (mortalidade elevada, eventos climáticos ou queda de preço de mercado), é possível receber valor inferior ao aportado ou perder parte ou todo o capital alocado no ciclo.
-5. PRAZO E LIQUIDEZ: Os recursos são convertidos em alevinos e ração viva; o resgate natural ocorre somente após a despesca e venda da produção.
-6. AUSÊNCIA DE INDICAÇÃO: Não há bônus, comissão ou remuneração por indicação de terceiros.`;
+export { DEFAULT_GLOBAL_SETTINGS, DEFAULT_CYCLE_TERMS_TEXT };
 
 export const DEMO_TANKS: Omit<Tank, 'createdAt'>[] = [
   {
@@ -254,7 +239,7 @@ export const DEMO_CYCLES: {
       { tankId: 'tanque-f', quotaLimit: 60, quotasSold: 18, quotasReserved: 5, expectedKg: 9800 },
       { tankId: 'tanque-g', quotaLimit: 80, quotasSold: 24, quotasReserved: 4, expectedKg: 13200 },
       { tankId: 'tanque-c', quotaLimit: 100, quotasSold: 35, quotasReserved: 0, expectedKg: 16500 },
-      { tankId: 'tanque-h', quotaLimit: 135, quotasSold: 42, quotasReserved: 6, expectedKg: 22400 },
+      { tankId: 'tanque-h', quotaLimit: 100, quotasSold: 42, quotasReserved: 6, expectedKg: 22400 },
     ],
   },
 ];

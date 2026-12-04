@@ -62,8 +62,12 @@ export function AdminReservationsPage() {
     try {
       await confirmReservationByAdmin(id);
       await loadAll();
-    } catch {
-      setErrorMsg(t.common.genericError);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'QUOTA_LIMIT_EXCEEDED') {
+        setErrorMsg(t.phase2.adminReservations.quotaLimitExceededError);
+      } else {
+        setErrorMsg(t.common.genericError);
+      }
     } finally {
       setBusyId(null);
     }

@@ -13,7 +13,15 @@ import {
   where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import type { CycleTankAllocation, Holding, Reservation, TermAcceptance } from '@/src/types';
+import { MAX_QUOTAS_PER_TANK } from '@/src/data/farmConfig';
+import type {
+  Cycle,
+  CycleTankAllocation,
+  GlobalSettings,
+  Holding,
+  Reservation,
+  TermAcceptance,
+} from '@/src/types';
 import { recordAuditLog } from './audit';
 import { db, storage, auth } from './config';
 import { syncConfirmedHoldingInCrm } from './crmSync';
@@ -146,6 +154,9 @@ export async function createReservationTransaction(
   params: CreateReservationParams
 ): Promise<string> {
   const qty = Math.max(1, Math.round(params.quotas));
+  if (qty > MAX_QUOTAS_PER_TANK) {
+    throw new Error('MAX_QUOTAS_EXCEEDED');
+  }
 
   // Verify investor's total quotas in this cycle (holdings + active reservations) before transaction
   const [myHoldings, myReservations] = await Promise.all([
@@ -171,6 +182,8 @@ export async function createReservationTransaction(
     throw new Error('MAX_QUOTAS_EXCEEDED');
   }
 
+  const settingsRef = doc(db, 'settings', 'global');
+  const cycleRef = doc(db, CYCLES_COLLECTION, params.cycleId);
   const cycleTankRef = doc(
     db,
     CYCLES_COLLECTION,
@@ -187,7 +200,31 @@ export async function createReservationTransaction(
 
   try {
     await runTransaction(db, async (tx) => {
-      const cycleTankSnap = await tx.get(cycleTankRef);
+      const [settingsSnap, cycleSnap, cycleTankSnap, termSnap] = await Promise.all([
+        tx.get(settingsRef),
+        tx.get(cycleRef),
+        tx.get(cycleTankRef),
+        params.acceptTermsNow ? tx.get(termRef) : Promise.resolve(null),
+      ]);
+
+      const settingsData = settingsSnap.exists()
+        ? (settingsSnap.data() as Partial<GlobalSettings>)
+        : undefined;
+      if (settingsData?.programClosed === true) {
+        throw new Error('PROGRAM_CLOSED');
+      }
+
+      if (!cycleSnap.exists()) {
+        throw new Error('CYCLE_NOT_CAPTANDO');
+      }
+      const cycleData = cycleSnap.data() as Cycle;
+      if (cycleData.status !== 'captando') {
+        throw new Error('CYCLE_NOT_CAPTANDO');
+      }
+      if (qty > cycleData.maxQuotasPerInvestor) {
+        throw new Error('MAX_QUOTAS_EXCEEDED');
+      }
+
       if (!cycleTankSnap.exists()) {
         throw new Error('TANK_NOT_IN_CYCLE');
       }
@@ -199,24 +236,27 @@ export async function createReservationTransaction(
         throw new Error('INSUFFICIENT_QUOTAS');
       }
 
-      if (params.acceptTermsNow) {
-        const termSnap = await tx.get(termRef);
-        if (!termSnap.exists()) {
-          tx.set(termRef, {
-            userId: params.userId,
-            cycleId: params.cycleId,
-            acceptedAt: serverTimestamp(),
-            termsVersion: params.termsVersion || 'v1',
-          });
-        }
+      if (params.acceptTermsNow && termSnap && !termSnap.exists()) {
+        tx.set(termRef, {
+          userId: params.userId,
+          cycleId: params.cycleId,
+          acceptedAt: serverTimestamp(),
+          termsVersion: params.termsVersion || 'v1',
+        });
       }
 
       tx.update(cycleTankRef, {
         quotasReserved: allocation.quotasReserved + qty,
+        lastReservationId: reservationRef.id,
       });
 
+      const effectiveHours = Math.max(
+        1,
+        Math.floor(Number(settingsData?.reservationHours ?? params.reservationHours) || 48)
+      );
+      // Subtract 60s skew margin so client timestamp never exceeds server request.time + duration(h)
       const expiresAt = Timestamp.fromMillis(
-        Date.now() + Math.max(1, params.reservationHours) * 3600 * 1000
+        Date.now() + effectiveHours * 3600 * 1000 - 60 * 1000
       );
 
       tx.set(reservationRef, {
@@ -224,7 +264,7 @@ export async function createReservationTransaction(
         cycleId: params.cycleId,
         tankId: params.tankId,
         quotas: qty,
-        amountUsd: Number((qty * params.quotaPriceUsd).toFixed(2)),
+        amountUsd: qty * cycleData.quotaPriceUsd,
         status: 'aguardando_pagamento',
         expiresAt,
         createdAt: serverTimestamp(),
@@ -237,7 +277,9 @@ export async function createReservationTransaction(
       error instanceof Error &&
       (error.message === 'INSUFFICIENT_QUOTAS' ||
         error.message === 'MAX_QUOTAS_EXCEEDED' ||
-        error.message === 'TANK_NOT_IN_CYCLE')
+        error.message === 'TANK_NOT_IN_CYCLE' ||
+        error.message === 'CYCLE_NOT_CAPTANDO' ||
+        error.message === 'PROGRAM_CLOSED')
     ) {
       throw error;
     }
@@ -287,6 +329,10 @@ export async function confirmReservationByAdmin(reservationId: string): Promise<
       const ctSnap = await tx.get(cycleTankRef);
       if (!ctSnap.exists()) throw new Error('TANK_NOT_IN_CYCLE');
       const ct = ctSnap.data() as CycleTankAllocation;
+
+      if (ct.quotasSold + res.quotas > ct.quotaLimit) {
+        throw new Error('QUOTA_LIMIT_EXCEEDED');
+      }
 
       tx.update(cycleTankRef, {
         quotasReserved: Math.max(0, ct.quotasReserved - res.quotas),
@@ -361,6 +407,15 @@ export async function confirmReservationByAdmin(reservationId: string): Promise<
       });
     }
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message === 'QUOTA_LIMIT_EXCEEDED' ||
+        error.message === 'RESERVATION_NOT_FOUND' ||
+        error.message === 'INVALID_RESERVATION_STATUS' ||
+        error.message === 'TANK_NOT_IN_CYCLE')
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.UPDATE, `${RESERVATIONS_COLLECTION}/${reservationId}`);
   }
 }

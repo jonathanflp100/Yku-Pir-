@@ -18,12 +18,16 @@ import type {
   PayoutItem,
   PayoutType,
 } from '@/src/types';
-import type { InvestorPayoutDistributionOutput } from '@/src/utils/calculations';
+import type { InvestorPayoutDistributionOutput, InvestorShortfallInput } from '@/src/utils/calculations';
 import { recordAuditLog } from './audit';
 import { db, storage } from './config';
 import { handleFirestoreError, OperationType } from './errors';
 import { getCycleParticipantIds } from './finance';
 import { sendNotificationToUsers } from './notifications';
+import {
+  applyRecoveryPaymentFromCompanyShare,
+  createRecoveryCreditsForCycleShortfalls,
+} from './recovery';
 import { syncPublicStatsCache } from './showcase';
 import { createCompanyLedgerEntry } from './units';
 
@@ -275,6 +279,8 @@ export async function closeCycleByAdmin(params: {
   finalItems: InvestorPayoutDistributionOutput[];
   closedBy: string;
   date: string;
+  investorOutcomes?: InvestorShortfallInput[];
+  recoveryAllocations?: Array<{ creditId: string; applyUsd: number }>;
 }): Promise<string | null> {
   try {
     let finalPayoutId: string | null = null;
@@ -304,15 +310,44 @@ export async function closeCycleByAdmin(params: {
       await finalizeCyclePaidStatus(params.cycleId);
     }
 
-    // Automatically transfer the company share to Caixa da Empresa (companyLedger)
-    if (params.closingSummary.companyTotalUsd > 0) {
+    // Create recoveryCredits for any investor whose realized payouts < invested capital
+    if (params.investorOutcomes && params.investorOutcomes.length > 0) {
+      await createRecoveryCreditsForCycleShortfalls({
+        cycleId: params.cycleId,
+        cycleName: params.cycleName,
+        investors: params.investorOutcomes,
+        createdBy: params.closedBy,
+      });
+    }
+
+    // Priority: apply confirmed company share to open recoveryCredits before sending leftover to Caixa da Empresa
+    let companyRemainingUsd = Math.max(0, Number(params.closingSummary.companyTotalUsd) || 0);
+    if (companyRemainingUsd > 0 && params.recoveryAllocations && params.recoveryAllocations.length > 0) {
+      for (const alloc of params.recoveryAllocations) {
+        if (companyRemainingUsd <= 0) break;
+        const requested = Math.min(companyRemainingUsd, Math.max(0, Number(alloc.applyUsd) || 0));
+        if (requested <= 0) continue;
+        const applied = await applyRecoveryPaymentFromCompanyShare({
+          creditId: alloc.creditId,
+          amountUsd: requested,
+          closingCycleId: params.cycleId,
+          closingCycleName: params.cycleName,
+          date: params.date,
+          createdBy: params.closedBy,
+        });
+        companyRemainingUsd = Number(Math.max(0, companyRemainingUsd - applied).toFixed(2));
+      }
+    }
+
+    // Transfer only leftover company share to Caixa da Empresa (companyLedger)
+    if (companyRemainingUsd > 0) {
       await createCompanyLedgerEntry({
         date: params.date,
         type: 'entrada',
         origin: 'parte_empresa_ciclo',
         unitId: 'unit-piscicultura',
         cycleId: params.cycleId,
-        amountUsd: params.closingSummary.companyTotalUsd,
+        amountUsd: companyRemainingUsd,
         description: `Participação da empresa no fechamento de ${params.cycleName}`,
         createdBy: params.closedBy,
       });

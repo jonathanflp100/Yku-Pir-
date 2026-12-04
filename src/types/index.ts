@@ -99,6 +99,8 @@ export interface GlobalSettings {
   defaultCompanyShare: number;
   bankInstructions: string;
   whatsapp: string;
+  programClosed?: boolean;
+  programClosedAt?: Timestamp | null;
   updatedAt?: Timestamp;
 }
 
@@ -214,6 +216,7 @@ export interface CycleTankAllocation {
   quotasSold: number;
   quotasReserved: number;
   expectedKg: number;
+  lastReservationId?: string;
 }
 
 export type ReservationStatus =
@@ -390,6 +393,7 @@ export type NotificationType =
   | 'nova_biometria'
   | 'pagamento_realizado'
   | 'ciclo_fechado'
+  | 'recuperacao_credito'
   | 'comunicado';
 
 export interface AppNotification {
@@ -637,6 +641,7 @@ export type LedgerOrigin =
   | 'venda_unidade_interna'
   | 'gasto_unidade_interna'
   | 'aporte_empresa_ao_ciclo'
+  | 'recuperacao_credito'
   | 'outro';
 
 export interface CompanyLedgerEntry {
@@ -814,4 +819,35 @@ export interface RateHistoryEntry {
   changedAt?: Timestamp;
 }
 
+// ==========================================
+// CORREÇÃO 1: Créditos de Recuperação (Saldo a recuperar)
+// ==========================================
 
+export type RecoveryCreditStatus = 'aberto' | 'quitado';
+export type RecoveryPaymentSource = 'parte_empresa_ciclo' | 'caixa_empresa';
+
+export interface RecoveryCreditPayment {
+  id: string;
+  date: string;
+  amountUsd: number;
+  source: RecoveryPaymentSource;
+  cycleId?: string | null;
+  cycleName?: string | null;
+  ledgerEntryId?: string | null;
+  note: string;
+  createdBy: string;
+}
+
+export interface RecoveryCredit {
+  id?: string;
+  userId: string;
+  originCycleId: string;
+  originCycleName: string;
+  amountUsd: number;
+  paidUsd: number;
+  status: RecoveryCreditStatus;
+  payments: RecoveryCreditPayment[];
+  lastPaymentSource?: RecoveryPaymentSource | null;
+  createdAt?: Timestamp;
+  settledAt?: Timestamp | null;
+}

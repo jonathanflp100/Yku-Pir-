@@ -88,6 +88,8 @@
         "defaultCompanyShare": { "type": "number" },
         "bankInstructions": { "type": "string", "minLength": 2, "maxLength": 3000 },
         "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "programClosed": { "type": "boolean" },
+        "programClosedAt": { "type": ["string", "null"], "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -164,7 +166,8 @@
         "quotaLimit": { "type": "number" },
         "quotasSold": { "type": "number" },
         "quotasReserved": { "type": "number" },
-        "expectedKg": { "type": "number" }
+        "expectedKg": { "type": "number" },
+        "lastReservationId": { "type": "string", "maxLength": 128 }
       },
       "required": ["tankId", "quotaLimit", "quotasSold", "quotasReserved", "expectedKg"]
     },
@@ -376,7 +379,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["reserva_confirmada", "novo_post", "nova_biometria", "pagamento_realizado", "ciclo_fechado", "comunicado"]
+          "enum": ["reserva_confirmada", "novo_post", "nova_biometria", "pagamento_realizado", "ciclo_fechado", "recuperacao_credito", "comunicado"]
         },
         "title": { "type": "string", "minLength": 2, "maxLength": 160 },
         "body": { "type": "string", "minLength": 2, "maxLength": 500 },
@@ -602,7 +605,7 @@
       "properties": {
         "date": { "type": "string", "maxLength": 20 },
         "type": { "type": "string", "enum": ["entrada", "saida"] },
-        "origin": { "type": "string", "enum": ["capital_proprio", "parte_empresa_ciclo", "venda_unidade_interna", "gasto_unidade_interna", "aporte_empresa_ao_ciclo", "outro"] },
+        "origin": { "type": "string", "enum": ["capital_proprio", "parte_empresa_ciclo", "venda_unidade_interna", "gasto_unidade_interna", "aporte_empresa_ao_ciclo", "recuperacao_credito", "outro"] },
         "unitId": { "type": ["string", "null"] },
         "cycleId": { "type": ["string", "null"] },
         "amountUsd": { "type": "number" },
@@ -779,6 +782,24 @@
         "changedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["usdToPyg", "usdToBrl", "changedBy", "changedByName", "changedAt"]
+    },
+    "RecoveryCredit": {
+      "title": "RecoveryCredit",
+      "description": "Saldo a recuperar de investidor após ciclo com prejuízo, coberto apenas com recursos da empresa.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "originCycleId": { "type": "string", "maxLength": 128 },
+        "originCycleName": { "type": "string", "maxLength": 160 },
+        "amountUsd": { "type": "number" },
+        "paidUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["aberto", "quitado"] },
+        "payments": { "type": "array", "items": { "type": "object" } },
+        "lastPaymentSource": { "type": ["string", "null"], "enum": ["parte_empresa_ciclo", "caixa_empresa", null] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "settledAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["userId", "originCycleId", "originCycleName", "amountUsd", "paidUsd", "status", "payments", "createdAt"]
     }
   },
   "firestore": {
@@ -941,6 +962,10 @@
     "/rateHistory/{entryId}": {
       "schema": { "$ref": "#/entities/RateHistoryEntry" },
       "description": "Histórico de alterações cambiais."
+    },
+    "/recoveryCredits/{creditId}": {
+      "schema": { "$ref": "#/entities/RecoveryCredit" },
+      "description": "Saldos a recuperar de investidores após ciclo com prejuízo."
     }
   }
 }
