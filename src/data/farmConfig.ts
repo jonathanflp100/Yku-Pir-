@@ -1,8 +1,8 @@
 import type { GlobalSettings, MessageTemplate, PublicStats, TankExample } from '@/src/types';
+import { FIREBASE_PROJECT_ID } from '@/src/services/firebase/config';
 
 export const MAX_QUOTAS_PER_TANK = 100;
-export const PAGOPAR_WEBHOOK_URL =
-  'https://southamerica-east1-gen-lang-client-0313296743.cloudfunctions.net/pagoparWebhook';
+export const PAGOPAR_WEBHOOK_URL = `https://southamerica-east1-${FIREBASE_PROJECT_ID}.cloudfunctions.net/pagoparWebhook`;
 
 export const FARM_CONFIG = {
   brandName: 'Ykuá Pirá',

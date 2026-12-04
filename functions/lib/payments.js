@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.expireReservations = exports.pagoparWebhook = exports.createReservationAndOrder = exports.pagoparPrivateKey = exports.pagoparPublicKey = void 0;
+exports.expireReservations = exports.pagoparWebhook = exports.createReservationAndOrder = exports.publicSiteUrl = exports.pagoparPrivateKey = exports.pagoparPublicKey = void 0;
 exports.evaluatePaymentTransition = evaluatePaymentTransition;
 const firestore_1 = require("firebase-admin/firestore");
 const params_1 = require("firebase-functions/params");
@@ -10,6 +10,7 @@ const firebaseAdmin_js_1 = require("./firebaseAdmin.js");
 const pagoparProvider_js_1 = require("./providers/pagoparProvider.js");
 exports.pagoparPublicKey = (0, params_1.defineSecret)('PAGOPAR_PUBLIC_KEY');
 exports.pagoparPrivateKey = (0, params_1.defineSecret)('PAGOPAR_PRIVATE_KEY');
+exports.publicSiteUrl = (0, params_1.defineString)('PUBLIC_SITE_URL', { default: '' });
 const REGION = 'southamerica-east1';
 const MAX_QUOTAS_PER_TANK = 100;
 const SYSTEM_ACTOR_ID = 'system_pagopar';
@@ -261,6 +262,7 @@ exports.createReservationAndOrder = (0, https_1.onCall)({
     };
     let cycleName = cycleId;
     let tankName = tankId;
+    let settingsPublicUrl = '';
     await firebaseAdmin_js_1.adminDb.runTransaction(async (tx) => {
         const userRef = firebaseAdmin_js_1.adminDb.collection('users').doc(uid);
         const settingsRef = firebaseAdmin_js_1.adminDb.collection('settings').doc('global');
@@ -308,6 +310,9 @@ exports.createReservationAndOrder = (0, https_1.onCall)({
         rateUsed = Math.max(1, Number(settings.usdToPyg) || 7800);
         const reservationHours = Math.max(1, Math.min(720, Math.floor(Number(settings.reservationHours) || 48)));
         pagoparMode = settings.pagoparMode === 'producao' ? 'producao' : 'sandbox';
+        if (typeof settings.publicSiteUrl === 'string' && settings.publicSiteUrl.startsWith('https://')) {
+            settingsPublicUrl = settings.publicSiteUrl.replace(/\/+$/, '');
+        }
         if (!cycleSnap.exists) {
             throw new https_1.HttpsError('not-found', 'CYCLE_NOT_CAPTANDO');
         }
@@ -391,7 +396,13 @@ exports.createReservationAndOrder = (0, https_1.onCall)({
         const safeOrigin = typeof body.originUrl === 'string' && body.originUrl.startsWith('https://')
             ? body.originUrl.replace(/\/+$/, '')
             : '';
-        const returnUrl = safeOrigin ? `${safeOrigin}/investidor/pagamento/${reservationId}` : undefined;
+        const envSiteUrl = exports.publicSiteUrl.value().startsWith('https://')
+            ? exports.publicSiteUrl.value().replace(/\/+$/, '')
+            : '';
+        const resolvedSiteUrl = safeOrigin || settingsPublicUrl || envSiteUrl;
+        const returnUrl = resolvedSiteUrl
+            ? `${resolvedSiteUrl}/investidor/pagamento/${reservationId}`
+            : undefined;
         const order = await provider.createOrder({
             reservationId,
             amountPyg,

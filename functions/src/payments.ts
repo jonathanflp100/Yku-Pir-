@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { defineSecret } from 'firebase-functions/params';
+import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { adminDb } from './firebaseAdmin.js';
@@ -8,6 +8,7 @@ import type { PaymentMode, PaymentOrderStatus } from './providers/paymentProvide
 
 export const pagoparPublicKey = defineSecret('PAGOPAR_PUBLIC_KEY');
 export const pagoparPrivateKey = defineSecret('PAGOPAR_PRIVATE_KEY');
+export const publicSiteUrl = defineString('PUBLIC_SITE_URL', { default: '' });
 
 const REGION = 'southamerica-east1';
 const MAX_QUOTAS_PER_TANK = 100;
@@ -347,6 +348,7 @@ export const createReservationAndOrder = onCall(
     };
     let cycleName = cycleId;
     let tankName = tankId;
+    let settingsPublicUrl = '';
 
     await adminDb.runTransaction(async (tx) => {
       const userRef = adminDb.collection('users').doc(uid);
@@ -413,6 +415,9 @@ export const createReservationAndOrder = onCall(
         Math.min(720, Math.floor(Number(settings.reservationHours) || 48))
       );
       pagoparMode = settings.pagoparMode === 'producao' ? 'producao' : 'sandbox';
+      if (typeof settings.publicSiteUrl === 'string' && settings.publicSiteUrl.startsWith('https://')) {
+        settingsPublicUrl = settings.publicSiteUrl.replace(/\/+$/, '');
+      }
 
       if (!cycleSnap.exists) {
         throw new HttpsError('not-found', 'CYCLE_NOT_CAPTANDO');
@@ -510,7 +515,13 @@ export const createReservationAndOrder = onCall(
         typeof body.originUrl === 'string' && body.originUrl.startsWith('https://')
           ? body.originUrl.replace(/\/+$/, '')
           : '';
-      const returnUrl = safeOrigin ? `${safeOrigin}/investidor/pagamento/${reservationId}` : undefined;
+      const envSiteUrl = publicSiteUrl.value().startsWith('https://')
+        ? publicSiteUrl.value().replace(/\/+$/, '')
+        : '';
+      const resolvedSiteUrl = safeOrigin || settingsPublicUrl || envSiteUrl;
+      const returnUrl = resolvedSiteUrl
+        ? `${resolvedSiteUrl}/investidor/pagamento/${reservationId}`
+        : undefined;
 
       const order = await provider.createOrder({
         reservationId,
