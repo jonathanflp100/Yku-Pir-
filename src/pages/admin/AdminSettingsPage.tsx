@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Save, CheckCircle2, Sparkles, Lock, AlertTriangle, X } from 'lucide-react';
-import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_PUBLIC_STATS } from '@/src/data/farmConfig';
+import { Save, CheckCircle2, Sparkles, Lock, AlertTriangle, X, Copy } from 'lucide-react';
+import {
+  DEFAULT_GLOBAL_SETTINGS,
+  DEFAULT_PUBLIC_STATS,
+  PAGOPAR_WEBHOOK_URL,
+} from '@/src/data/farmConfig';
 import { useI18n } from '@/src/i18n';
 import { getPublicStats, updatePublicStatsByAdmin } from '@/src/services/firebase/publicData';
 import {
@@ -31,6 +35,8 @@ export function AdminSettingsPage() {
     DEFAULT_GLOBAL_SETTINGS.bankInstructions
   );
   const [whatsapp, setWhatsapp] = useState(DEFAULT_GLOBAL_SETTINGS.whatsapp);
+  const [pagoparMode, setPagoparMode] = useState<'sandbox' | 'producao'>('sandbox');
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
 
   const [stats, setStats] = useState<PublicStats>(DEFAULT_PUBLIC_STATS);
   const [rateHistory, setRateHistory] = useState<RateHistoryEntry[]>([]);
@@ -58,6 +64,7 @@ export function AdminSettingsPage() {
     setCompanySharePct(Math.round(g.defaultCompanyShare * 100));
     setBankInstructions(g.bankInstructions);
     setWhatsapp(g.whatsapp);
+    setPagoparMode(g.pagoparMode === 'producao' ? 'producao' : 'sandbox');
     setStats(s);
     setRateHistory(rh);
     setTerminationStatus(term);
@@ -81,6 +88,7 @@ export function AdminSettingsPage() {
         defaultCompanyShare: companySharePct / 100,
         bankInstructions,
         whatsapp,
+        pagoparMode,
       });
       await reloadData();
       setSavedNotice(t.investor.profileSaved);
@@ -247,6 +255,49 @@ export function AdminSettingsPage() {
               onChange={(e) => setWhatsapp(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm"
             />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[#08324A]">
+              {t.phase2.adminSettings.pagoparModeLabel}
+            </label>
+            <select
+              value={pagoparMode}
+              onChange={(e) =>
+                setPagoparMode(e.target.value === 'producao' ? 'producao' : 'sandbox')
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#0E7C86]/25 bg-[#F5FAFA]/60 text-sm"
+            >
+              <option value="sandbox">{t.phase2.adminSettings.pagoparModeSandbox}</option>
+              <option value="producao">{t.phase2.adminSettings.pagoparModeProd}</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#F5FAFA] border border-[#0E7C86]/15 p-4 space-y-2">
+          <label className="block text-xs font-semibold text-[#08324A]">
+            {t.phase2.adminSettings.pagoparWebhookUrlLabel}
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              readOnly
+              value={PAGOPAR_WEBHOOK_URL}
+              className="flex-1 px-3.5 py-2 rounded-xl border border-[#0E7C86]/20 bg-white text-xs font-mono text-[#08324A]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(PAGOPAR_WEBHOOK_URL);
+                setCopiedWebhook(true);
+                setTimeout(() => setCopiedWebhook(false), 2500);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] cursor-pointer shrink-0"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              {copiedWebhook
+                ? t.phase2.adminSettings.copiedNotice
+                : t.phase2.adminSettings.copyUrlBtn}
+            </button>
           </div>
         </div>
 

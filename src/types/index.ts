@@ -99,6 +99,7 @@ export interface GlobalSettings {
   defaultCompanyShare: number;
   bankInstructions: string;
   whatsapp: string;
+  pagoparMode?: 'sandbox' | 'producao';
   programClosed?: boolean;
   programClosedAt?: Timestamp | null;
   updatedAt?: Timestamp;
@@ -224,7 +225,9 @@ export type ReservationStatus =
   | 'comprovante_enviado'
   | 'confirmada'
   | 'recusada'
-  | 'expirada';
+  | 'expirada'
+  | 'pago_sem_cota'
+  | 'divergente';
 
 export interface Reservation {
   id?: string;
@@ -233,13 +236,39 @@ export interface Reservation {
   tankId: string;
   quotas: number;
   amountUsd: number;
+  amountPyg?: number;
+  rateUsed?: number;
+  provider?: string;
+  providerMode?: 'sandbox' | 'producao';
+  providerOrderHash?: string;
+  providerPaymentId?: string;
+  checkoutUrl?: string;
   status: ReservationStatus;
+  paidAt?: Timestamp | null;
+  manualJustification?: string;
+  refundMarkedAt?: Timestamp | null;
+  refundMarkedBy?: string | null;
   proofUrl?: string;
   proofFileName?: string;
   expiresAt?: Timestamp;
   createdAt?: Timestamp;
   confirmedAt?: Timestamp;
   rejectReason?: string;
+}
+
+export interface PaymentEvent {
+  id?: string;
+  provider: string;
+  orderHash: string;
+  reservationId?: string | null;
+  signatureValid: boolean;
+  processed: boolean;
+  outcome?: string;
+  reason?: string;
+  paid?: boolean;
+  amountPyg?: number;
+  paymentMethod?: string | null;
+  createdAt?: Timestamp;
 }
 
 export interface Holding {

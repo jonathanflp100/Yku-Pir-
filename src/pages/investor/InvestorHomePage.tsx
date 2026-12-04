@@ -179,7 +179,7 @@ export function InvestorHomePage() {
             </div>
           </div>
           <Link
-            to={`/investidor/reserva/${res.id}`}
+            to={`/investidor/pagamento/${res.id}`}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] transition-colors shrink-0"
           >
             {t.phase2.investorHoldings.sendProofAction}

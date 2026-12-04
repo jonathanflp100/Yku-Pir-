@@ -1,6 +1,8 @@
 import type { GlobalSettings, MessageTemplate, PublicStats, TankExample } from '@/src/types';
 
 export const MAX_QUOTAS_PER_TANK = 100;
+export const PAGOPAR_WEBHOOK_URL =
+  'https://southamerica-east1-gen-lang-client-0313296743.cloudfunctions.net/pagoparWebhook';
 
 export const FARM_CONFIG = {
   brandName: 'Ykuá Pirá',
@@ -43,6 +45,7 @@ export const DEFAULT_GLOBAL_SETTINGS: Omit<GlobalSettings, 'ratesUpdatedAt' | 'u
   bankInstructions:
     'Banco Continental (Paraguay) · Cuenta USD Nº 40-189234-0 · Titular: Nexora Acuicultura S.A. · RUC: 80123456-7\nPIX (Brasil / equivalente USD): financeiro@ykuapira.com\nEnvíe el comprobante dentro del plazo de reserva.',
   whatsapp: '+595 981 000 000',
+  pagoparMode: 'sandbox',
   programClosed: false,
   programClosedAt: null,
 };

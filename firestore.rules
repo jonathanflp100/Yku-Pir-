@@ -67,14 +67,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/settings/global).data.programClosed == true;
     }
 
-    function getReservationHours() {
-      return exists(/databases/$(database)/documents/settings/global)
-        && 'reservationHours' in get(/databases/$(database)/documents/settings/global).data
-        && get(/databases/$(database)/documents/settings/global).data.reservationHours is number
-        ? int(get(/databases/$(database)/documents/settings/global).data.reservationHours)
-        : 48;
-    }
-
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.keys().hasAll([
@@ -152,7 +144,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'defaultQuotaPriceUsd', 'usdToPyg', 'usdToBrl', 'ratesUpdatedAt',
           'reservationHours', 'defaultCompanyShare', 'bankInstructions', 'whatsapp',
-          'programClosed', 'programClosedAt', 'updatedAt'
+          'pagoparMode', 'programClosed', 'programClosedAt', 'updatedAt'
         ])
         && data.defaultQuotaPriceUsd is number && data.defaultQuotaPriceUsd > 0 && data.defaultQuotaPriceUsd <= 100000
         && data.usdToPyg is number && data.usdToPyg > 0 && data.usdToPyg <= 1000000
@@ -161,6 +153,7 @@ service cloud.firestore {
         && data.defaultCompanyShare is number && data.defaultCompanyShare >= 0 && data.defaultCompanyShare <= 1
         && data.bankInstructions is string && data.bankInstructions.size() >= 2 && data.bankInstructions.size() <= 3000
         && data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30
+        && (!('pagoparMode' in data) || data.pagoparMode in ['sandbox', 'producao'])
         && (!('ratesUpdatedAt' in data) || data.ratesUpdatedAt is timestamp)
         && (!('programClosed' in data) || data.programClosed is bool)
         && (!('programClosedAt' in data) || data.programClosedAt == null || data.programClosedAt is timestamp)
@@ -256,6 +249,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'userId', 'cycleId', 'tankId', 'quotas', 'amountUsd', 'status',
+          'provider', 'providerMode', 'providerOrderHash', 'providerPaymentId', 'checkoutUrl',
+          'amountPyg', 'rateUsed', 'paidAt', 'manualJustification',
+          'refundMarkedAt', 'refundMarkedBy',
           'proofUrl', 'proofFileName', 'expiresAt', 'createdAt', 'confirmedAt', 'rejectReason'
         ])
         && isValidId(data.userId)
@@ -263,7 +259,21 @@ service cloud.firestore {
         && isValidId(data.tankId)
         && data.quotas is number && data.quotas >= 1 && data.quotas <= 100
         && data.amountUsd is number && data.amountUsd > 0 && data.amountUsd <= 10000000
-        && data.status in ['aguardando_pagamento', 'comprovante_enviado', 'confirmada', 'recusada', 'expirada']
+        && data.status in [
+          'aguardando_pagamento', 'comprovante_enviado', 'confirmada',
+          'recusada', 'expirada', 'pago_sem_cota', 'divergente'
+        ]
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 40))
+        && (!('providerMode' in data) || data.providerMode in ['sandbox', 'producao'])
+        && (!('providerOrderHash' in data) || (data.providerOrderHash is string && data.providerOrderHash.size() <= 200))
+        && (!('providerPaymentId' in data) || (data.providerPaymentId is string && data.providerPaymentId.size() <= 128))
+        && (!('checkoutUrl' in data) || (data.checkoutUrl is string && data.checkoutUrl.size() <= 2000))
+        && (!('amountPyg' in data) || (data.amountPyg is number && data.amountPyg >= 0 && data.amountPyg <= 100000000000))
+        && (!('rateUsed' in data) || (data.rateUsed is number && data.rateUsed > 0 && data.rateUsed <= 1000000))
+        && (!('paidAt' in data) || data.paidAt == null || data.paidAt is timestamp)
+        && (!('manualJustification' in data) || (data.manualJustification is string && data.manualJustification.size() <= 1000))
+        && (!('refundMarkedAt' in data) || data.refundMarkedAt == null || data.refundMarkedAt is timestamp)
+        && (!('refundMarkedBy' in data) || data.refundMarkedBy == null || isValidId(data.refundMarkedBy))
         && (!('proofUrl' in data) || (data.proofUrl is string && data.proofUrl.size() <= 2000))
         && (!('proofFileName' in data) || (data.proofFileName is string && data.proofFileName.size() <= 255))
         && data.expiresAt is timestamp
@@ -986,28 +996,13 @@ service cloud.firestore {
 
         allow update: if isValidId(cycleId)
           && isValidId(tankId)
+          && isAdmin()
           && isValidCycleTank(incoming())
           && incoming().tankId == existing().tankId
           && get(/databases/$(database)/documents/tanks/$(tankId)).data.visibility == 'publica'
           && (
-            (
-              isAdmin()
-              && (
-                get(/databases/$(database)/documents/cycles/$(cycleId)).data.status == 'rascunho'
-                || incoming().quotaLimit >= incoming().quotasSold + incoming().quotasReserved
-              )
-            )
-            || (
-              isApprovedUser()
-              && !isProgramClosed()
-              && get(/databases/$(database)/documents/cycles/$(cycleId)).data.status == 'captando'
-              && incoming().diff(existing()).affectedKeys().hasOnly(['quotasReserved', 'lastReservationId'])
-              && isValidId(incoming().lastReservationId)
-              && existsAfter(/databases/$(database)/documents/reservations/$(incoming().lastReservationId))
-              && getAfter(/databases/$(database)/documents/reservations/$(incoming().lastReservationId)).data.userId == request.auth.uid
-              && incoming().quotasReserved == existing().quotasReserved + getAfter(/databases/$(database)/documents/reservations/$(incoming().lastReservationId)).data.quotas
-              && incoming().quotasSold + incoming().quotasReserved <= existing().quotaLimit
-            )
+            get(/databases/$(database)/documents/cycles/$(cycleId)).data.status == 'rascunho'
+            || incoming().quotaLimit >= incoming().quotasSold + incoming().quotasReserved
           );
 
         allow delete: if isValidId(cycleId) && isValidId(tankId) && isAdmin();
@@ -1015,6 +1010,7 @@ service cloud.firestore {
     }
 
     // reservations/{reservationId}
+    // Investors read only their own reservations. Reservation creation & Pagopar confirmation run exclusively via Cloud Functions (Admin SDK).
     match /reservations/{reservationId} {
       allow get: if isValidId(reservationId)
         && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
@@ -1023,47 +1019,23 @@ service cloud.firestore {
         && (resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isValidId(reservationId)
-        && isValidReservation(incoming())
-        && (
-          (isAdmin() && !isProgramClosed())
-          || (
-            isApprovedUser()
-            && !isProgramClosed()
-            && incoming().userId == request.auth.uid
-            && incoming().status == 'aguardando_pagamento'
-            && incoming().createdAt == request.time
-            && incoming().expiresAt > request.time
-            && incoming().expiresAt <= request.time + duration.value(getReservationHours(), 'h')
-            && !('proofUrl' in incoming())
-            && !('confirmedAt' in incoming())
-            && !('rejectReason' in incoming())
-            && get(/databases/$(database)/documents/cycles/$(incoming().cycleId)).data.status == 'captando'
-            && incoming().quotas <= get(/databases/$(database)/documents/cycles/$(incoming().cycleId)).data.maxQuotasPerInvestor
-            && exists(/databases/$(database)/documents/cycles/$(incoming().cycleId)/tanks/$(incoming().tankId))
-            && getAfter(/databases/$(database)/documents/cycles/$(incoming().cycleId)/tanks/$(incoming().tankId)).data.quotasReserved
-              == get(/databases/$(database)/documents/cycles/$(incoming().cycleId)/tanks/$(incoming().tankId)).data.quotasReserved + incoming().quotas
-            && getAfter(/databases/$(database)/documents/cycles/$(incoming().cycleId)/tanks/$(incoming().tankId)).data.lastReservationId == reservationId
-            && incoming().amountUsd == incoming().quotas * get(/databases/$(database)/documents/cycles/$(incoming().cycleId)).data.quotaPriceUsd
-          )
-        );
+        && isAdmin()
+        && !isProgramClosed()
+        && isValidReservation(incoming());
 
       allow update: if isValidId(reservationId)
+        && isAdmin()
         && isValidReservation(incoming())
         && incoming().userId == existing().userId
         && incoming().cycleId == existing().cycleId
         && incoming().tankId == existing().tankId
         && incoming().createdAt == existing().createdAt
         && (
-          isAdmin()
+          !(existing().status != 'confirmada' && incoming().status == 'confirmada')
           || (
-            isOwner(existing().userId)
-            && existing().status == 'aguardando_pagamento'
-            && incoming().status == 'comprovante_enviado'
-            && request.time <= existing().expiresAt
-            && incoming().proofUrl is string
-            && incoming().proofUrl.size() >= 10
-            && incoming().proofUrl.size() <= 2000
-            && incoming().diff(existing()).affectedKeys().hasOnly(['proofUrl', 'proofFileName', 'status'])
+            'manualJustification' in incoming()
+            && incoming().manualJustification is string
+            && incoming().manualJustification.size() >= 5
           )
         );
 
@@ -1498,6 +1470,13 @@ service cloud.firestore {
           || incoming().lastPaymentSource in ['parte_empresa_ciclo', 'caixa_empresa']
         );
       allow delete: if false;
+    }
+
+    // paymentEvents/{eventId}: webhook audit & idempotency events (Admin SDK writes; admins read)
+    match /paymentEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
     }
   }
 }

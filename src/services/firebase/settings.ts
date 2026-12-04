@@ -48,6 +48,7 @@ export async function getGlobalSettings(): Promise<GlobalSettings> {
           : DEFAULT_GLOBAL_SETTINGS.defaultCompanyShare,
       bankInstructions: data.bankInstructions || DEFAULT_GLOBAL_SETTINGS.bankInstructions,
       whatsapp: data.whatsapp || DEFAULT_GLOBAL_SETTINGS.whatsapp,
+      pagoparMode: data.pagoparMode === 'producao' ? 'producao' : 'sandbox',
       programClosed: data.programClosed === true,
       programClosedAt: data.programClosedAt ?? null,
       updatedAt: data.updatedAt,
@@ -85,6 +86,7 @@ export async function updateGlobalSettings(
       defaultCompanyShare: Math.min(1, Math.max(0, Number(input.defaultCompanyShare) || 0.6)),
       bankInstructions: input.bankInstructions.trim().slice(0, 3000),
       whatsapp: input.whatsapp.trim().slice(0, 30),
+      pagoparMode: input.pagoparMode === 'producao' ? 'producao' : 'sandbox',
       programClosed: previous.programClosed === true,
       programClosedAt: previous.programClosedAt ?? null,
       ratesUpdatedAt: serverTimestamp(),
@@ -154,7 +156,7 @@ export async function getProgramTerminationStatus(): Promise<ProgramTerminationS
     getDocs(
       query(
         collection(db, 'reservations'),
-        where('status', 'in', ['aguardando_pagamento', 'comprovante_enviado'])
+        where('status', 'in', ['aguardando_pagamento', 'comprovante_enviado', 'divergente'])
       )
     ),
     getDocs(query(collection(db, 'recoveryCredits'), where('status', '==', 'aberto'))),

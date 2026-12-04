@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Calendar,
   Clock,
+  Download,
   ExternalLink,
   History,
   MapPin,
@@ -62,11 +63,12 @@ import {
   computeAuditDiff,
 } from '@/src/utils/calculations';
 import { ImageWithFallback } from '@/src/components/ImageWithFallback';
+import { exportQuotaReceiptPdf } from '@/src/utils/pdfExport';
 
 type HoldingTab = 'resumo' | 'producao' | 'prestacao' | 'pagamentos' | 'historico';
 
 export function InvestorHoldingsPage() {
-  const { firebaseUser: user } = useAuth();
+  const { firebaseUser: user, profile } = useAuth();
   const { t } = useI18n();
 
   const [holdings, setHoldings] = useState<Holding[]>([]);
@@ -956,7 +958,11 @@ export function InvestorHoldingsPage() {
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                           res.status === 'confirmada'
                             ? 'bg-[#2BB673]/15 text-[#2BB673]'
-                            : res.status === 'recusada' || isOverdue || res.status === 'expirada'
+                            : res.status === 'recusada' ||
+                              isOverdue ||
+                              res.status === 'expirada' ||
+                              res.status === 'pago_sem_cota' ||
+                              res.status === 'divergente'
                             ? 'bg-[#E85D4A]/15 text-[#E85D4A]'
                             : 'bg-[#FFF6E6] text-[#F28C28]'
                         }`}
@@ -968,20 +974,50 @@ export function InvestorHoldingsPage() {
                     </div>
                     <p className="text-xs text-[#08324A]/70 tabular-nums">
                       {tank?.name || res.tankId} · {res.quotas} cotas · US$ {res.amountUsd}
+                      {typeof res.amountPyg === 'number' && res.amountPyg > 0
+                        ? ` (Gs ${Math.round(res.amountPyg).toLocaleString('es-PY')})`
+                        : ''}
                     </p>
                     {res.rejectReason && (
                       <p className="text-xs text-[#E85D4A]">{res.rejectReason}</p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {res.status === 'aguardando_pagamento' && !isOverdue && (
                       <Link
-                        to={`/investidor/reserva/${res.id}`}
+                        to={`/investidor/pagamento/${res.id}`}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F28C28] text-white text-xs font-semibold hover:bg-[#dc7a1a] transition-colors"
                       >
                         <Clock className="w-3.5 h-3.5" />
                         {t.phase2.investorHoldings.sendProofAction}
+                      </Link>
+                    )}
+                    {res.status === 'confirmada' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportQuotaReceiptPdf({
+                            reservation: res,
+                            investorName:
+                              profile?.fullName || user?.displayName || 'Investidor',
+                            investorEmail: profile?.email || user?.email || '',
+                            cycleName: cycle?.name || res.cycleId,
+                            tankName: tank?.name || res.tankId,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#08324A] text-white text-xs font-semibold hover:bg-[#0E7C86] transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {t.phase2.investorHoldings.downloadReceiptAction}
+                      </button>
+                    )}
+                    {(res.status === 'divergente' || res.status === 'pago_sem_cota') && (
+                      <Link
+                        to={`/investidor/pagamento/${res.id}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E85D4A]/30 text-xs font-semibold text-[#E85D4A] hover:bg-[#E85D4A]/5"
+                      >
+                        {t.phase2.investorInvest.viewCycle}
                       </Link>
                     )}
                     {res.proofUrl && (

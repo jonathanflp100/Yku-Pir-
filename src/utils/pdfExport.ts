@@ -329,4 +329,81 @@ export function exportFarmConsolidatedReportPdf(params: {
   doc.save(`relatorio-geral-ykua-pira-${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
+export function exportQuotaReceiptPdf(params: {
+  reservation: import('@/src/types').Reservation;
+  investorName: string;
+  investorEmail: string;
+  cycleName: string;
+  tankName: string;
+}) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  let y = 48;
+
+  const line = (
+    text: string,
+    opts?: { bold?: boolean; size?: number; color?: [number, number, number] }
+  ) => {
+    if (y > 780) {
+      doc.addPage();
+      y = 48;
+    }
+    doc.setFont('helvetica', opts?.bold ? 'bold' : 'normal');
+    doc.setFontSize(opts?.size ?? 10);
+    if (opts?.color) doc.setTextColor(...opts.color);
+    else doc.setTextColor(8, 50, 74);
+    doc.text(text, 40, y);
+    y += (opts?.size ?? 10) + 7;
+  };
+
+  const r = params.reservation;
+  const confirmedStr =
+    r.confirmedAt?.toDate?.()?.toLocaleString('pt-BR') ||
+    r.paidAt?.toDate?.()?.toLocaleString('pt-BR') ||
+    new Date().toLocaleString('pt-BR');
+
+  line('YKUA PIRA · NEXORA ACUICULTURA', { bold: true, size: 15, color: [14, 124, 134] });
+  line('COMPROVANTE DE AQUISICAO DE COTAS', { bold: true, size: 13 });
+  line('Do nascente ao seu prato - com transparencia.', { size: 9, color: [90, 110, 120] });
+  y += 10;
+
+  line('DADOS DO PARTICIPANTE', { bold: true, size: 11, color: [14, 124, 134] });
+  line(`Nome: ${params.investorName}`, { bold: true });
+  line(`E-mail: ${params.investorEmail}`);
+  y += 8;
+
+  line('DETALHES DA PARTICIPACAO', { bold: true, size: 11, color: [14, 124, 134] });
+  line(`Reserva ID: ${r.id || '-'}`);
+  line(`Ciclo: ${params.cycleName}`);
+  line(`Tanque: ${params.tankName}`);
+  line(`Quantidade de cotas: ${r.quotas}`);
+  line(`Status: ${r.status.toUpperCase()}`);
+  line(`Data da confirmacao: ${confirmedStr}`);
+  y += 8;
+
+  line('DADOS DO PAGAMENTO E CAMBIO', { bold: true, size: 11, color: [14, 124, 134] });
+  line(`Gateway: ${(r.provider || 'pagopar').toUpperCase()} (${r.providerMode || 'producao'})`);
+  line(`Pedido Pagopar (Nº / Hash): ${r.providerPaymentId || '-'} / ${r.providerOrderHash || '-'}`);
+  line(
+    `Valor em Dolar (USD): US$ ${r.amountUsd.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`,
+    { bold: true, size: 11 }
+  );
+  if (typeof r.amountPyg === 'number' && r.amountPyg > 0) {
+    line(`Valor em Guaranis (PYG): Gs ${Math.round(r.amountPyg).toLocaleString('es-PY')}`, {
+      bold: true,
+    });
+  }
+  if (typeof r.rateUsed === 'number' && r.rateUsed > 0) {
+    line(`Cotacao aplicada: 1 USD = Gs ${r.rateUsed.toLocaleString('es-PY')}`);
+  }
+  if (r.manualJustification) {
+    line(`Observacao / Justificativa manual: ${r.manualJustification}`, { size: 9 });
+  }
+
+  doc.save(`recibo-cotas-${r.id || 'ykua-pira'}.pdf`);
+}
+
+
 

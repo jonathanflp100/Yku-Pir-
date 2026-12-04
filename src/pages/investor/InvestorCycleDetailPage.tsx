@@ -32,7 +32,7 @@ import { getCycle, listCycleTanks } from '@/src/services/firebase/cycles';
 import { listPublicTanks } from '@/src/services/firebase/tanks';
 import { getGlobalSettings } from '@/src/services/firebase/settings';
 import {
-  createReservationTransaction,
+  callCreateReservationAndOrder,
   getTermAcceptance,
   listMyHoldings,
   listMyReservations,
@@ -185,21 +185,23 @@ export function InvestorCycleDetailPage() {
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const reservationId = await createReservationTransaction({
-        userId: user.uid,
+      const result = await callCreateReservationAndOrder({
         cycleId: cycle.id,
         tankId: selectedTankId,
         quotas: clampedQty,
-        quotaPriceUsd: cycle.quotaPriceUsd,
-        maxQuotasPerInvestor: cycle.maxQuotasPerInvestor,
-        reservationHours: settings.reservationHours,
         acceptTermsNow: !termAcceptance,
         termsVersion: 'v1',
       });
-      navigate(`/investidor/reserva/${reservationId}`);
+      if (result.checkoutUrl && result.checkoutUrl.startsWith('https://')) {
+        window.location.assign(result.checkoutUrl);
+      } else {
+        navigate(`/investidor/pagamento/${result.reservationId}`);
+      }
     } catch (err) {
       if (err instanceof Error && (err.message === 'PROGRAM_CLOSED' || err.message === 'CYCLE_NOT_CAPTANDO')) {
         setErrorMsg(t.phase2.publicTanks.programClosedBanner);
+      } else if (err instanceof Error && err.message === 'USER_NOT_APPROVED') {
+        setErrorMsg(t.phase2.investorInvest.blockedPending);
       } else if (err instanceof Error && err.message === 'MAX_QUOTAS_EXCEEDED') {
         setErrorMsg(
           `${t.phase2.adminCycles.maxPerInvestor}: ${cycle.maxQuotasPerInvestor}`
@@ -676,7 +678,9 @@ export function InvestorCycleDetailPage() {
               onClick={handleReserve}
               className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-[#F28C28] text-white font-semibold text-sm hover:bg-[#dc7a1a] disabled:opacity-50 transition-colors cursor-pointer"
             >
-              {submitting ? t.common.saving : t.phase2.investorInvest.reserveBtn}
+              {submitting
+                ? t.phase2.investorInvest.creatingOrderLabel
+                : t.phase2.investorInvest.reserveBtn}
             </button>
           </>
         )}

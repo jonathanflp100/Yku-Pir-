@@ -101,6 +101,7 @@ export default function App() {
                 <Route path="onde-investir" element={<InvestorInvestPage />} />
                 <Route path="onde-investir/:cycleId" element={<InvestorCycleDetailPage />} />
                 <Route path="reserva/:reservationId" element={<InvestorReservationPaymentPage />} />
+                <Route path="pagamento/:reservationId" element={<InvestorReservationPaymentPage />} />
                 <Route path="meus-investimentos" element={<InvestorHoldingsPage />} />
                 <Route path="extrato" element={<InvestorStatementPage />} />
                 <Route path="perfil" element={<InvestorProfilePage />} />

@@ -88,6 +88,7 @@
         "defaultCompanyShare": { "type": "number" },
         "bankInstructions": { "type": "string", "minLength": 2, "maxLength": 3000 },
         "whatsapp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "pagoparMode": { "type": "string", "enum": ["sandbox", "producao"] },
         "programClosed": { "type": "boolean" },
         "programClosedAt": { "type": ["string", "null"], "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -183,8 +184,19 @@
         "amountUsd": { "type": "number" },
         "status": {
           "type": "string",
-          "enum": ["aguardando_pagamento", "comprovante_enviado", "confirmada", "recusada", "expirada"]
+          "enum": ["aguardando_pagamento", "comprovante_enviado", "confirmada", "recusada", "expirada", "pago_sem_cota", "divergente"]
         },
+        "provider": { "type": "string", "maxLength": 40 },
+        "providerMode": { "type": "string", "enum": ["sandbox", "producao"] },
+        "providerOrderHash": { "type": "string", "maxLength": 200 },
+        "providerPaymentId": { "type": "string", "maxLength": 128 },
+        "checkoutUrl": { "type": "string", "maxLength": 2000 },
+        "amountPyg": { "type": "number" },
+        "rateUsed": { "type": "number" },
+        "paidAt": { "type": ["string", "null"], "format": "date-time" },
+        "manualJustification": { "type": "string", "maxLength": 1000 },
+        "refundMarkedAt": { "type": ["string", "null"], "format": "date-time" },
+        "refundMarkedBy": { "type": ["string", "null"], "maxLength": 128 },
         "proofUrl": { "type": "string", "maxLength": 2000 },
         "proofFileName": { "type": "string", "maxLength": 255 },
         "expiresAt": { "type": "string", "format": "date-time" },
@@ -800,6 +812,24 @@
         "settledAt": { "type": ["string", "null"], "format": "date-time" }
       },
       "required": ["userId", "originCycleId", "originCycleName", "amountUsd", "paidUsd", "status", "payments", "createdAt"]
+    },
+    "PaymentEvent": {
+      "title": "PaymentEvent",
+      "description": "Eventos de webhook de gateways de pagamento registrados com idempotência (somente Cloud Functions escreve; admin lê).",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "maxLength": 40 },
+        "orderHash": { "type": "string", "maxLength": 200 },
+        "reservationId": { "type": ["string", "null"], "maxLength": 128 },
+        "signatureValid": { "type": "boolean" },
+        "processed": { "type": "boolean" },
+        "outcome": { "type": "string", "maxLength": 80 },
+        "paid": { "type": "boolean" },
+        "amountPyg": { "type": "number" },
+        "paymentMethod": { "type": ["string", "null"], "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["provider", "orderHash", "signatureValid", "processed", "createdAt"]
     }
   },
   "firestore": {
@@ -966,6 +996,10 @@
     "/recoveryCredits/{creditId}": {
       "schema": { "$ref": "#/entities/RecoveryCredit" },
       "description": "Saldos a recuperar de investidores após ciclo com prejuízo."
+    },
+    "/paymentEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/PaymentEvent" },
+      "description": "Log idempotente de eventos de webhook de pagamento (somente leitura admin)."
     }
   }
 }
